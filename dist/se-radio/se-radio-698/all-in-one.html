@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building LLM-Based Apps with Srujana Merugu — bilingual reading edition — 双语阅读</title>
+<style>:root{
+  --accent:#2563eb; --zh-bg:#f0f6ff; --zh-border:#2563eb;
+  --code-bg:#0f172a; --code-ink:#e2e8f0; --ink:#1f2937;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#faf6f1;color:var(--ink);
+  font:18px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+
+/* ---------- 左侧固定目录 ---------- */
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:300px;overflow-y:auto;
+  background:#fff;border-right:1px solid #e5e7eb;padding:20px 0;
+  transform:translateX(0);transition:transform .25s ease;z-index:20}
+nav#toc.hidden{transform:translateX(-300px)}
+nav#toc h1{font-size:15px;padding:0 20px 8px;color:var(--accent);margin:0}
+nav#toc a{display:block;padding:6px 20px;color:var(--ink);text-decoration:none;
+  font-size:14px;line-height:1.5}
+nav#toc a:hover{background:var(--zh-bg);color:var(--accent)}
+nav#toc a.l1{font-weight:700}
+nav#toc a.l2{font-weight:700}
+nav#toc a.l3{padding-left:40px}
+#tocToggle{position:fixed;top:12px;left:12px;z-index:30;width:40px;height:40px;
+  border:1px solid #e5e7eb;background:#fff;border-radius:8px;font-size:18px;
+  cursor:pointer;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#tocToggle:hover{background:var(--zh-bg)}
+
+/* ---------- 主内容 ---------- */
+main{margin-left:300px;max-width:900px;padding:24px 40px 96px}
+.chapter-head{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:28px}
+.chapter-head .chap-label{color:var(--accent);font-weight:700;font-size:15px;
+  text-transform:uppercase;letter-spacing:.08em}
+.chapter-head h1{margin:6px 0 4px;font-size:30px}
+.chapter-head .chap-sub{color:#6b7280;margin:0;font-size:18px}
+
+/* ---------- 中英对照段落 ---------- */
+p.en{margin:14px 0;transition:background .15s}
+p.en:hover{background:#eef4ff;border-radius:8px;cursor:pointer}
+p.zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}
+p.zh.show{display:block}
+/* 列表项中文与 p.zh 同规格（用户反馈后补上） */
+li .zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}
+li .zh.show{display:block}
+/* 行内标题的中文对照（紧跟英文之后，灰色小字） */
+.zh-inline{color:#6b7280;font-weight:400;margin-left:8px}
+
+/* ---------- 代码块 ---------- */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font:13.5px/1.6 "SF Mono",Menlo,Consolas,monospace}
+code{font-family:"SF Mono",Menlo,Consolas,monospace}
+p code,li code{background:#fde9f3;color:#be185d;border-radius:4px;
+  padding:1px 6px;font-size:.9em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #d1d5db;padding:8px 12px;text-align:left;font-size:16px}
+th{background:#f1f5f9}
+
+/* ---------- 图片 ---------- */
+figure{margin:20px 0}
+figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:8px}
+figcaption{color:#6b7280;font-size:15px;margin-top:8px}
+
+/* ---------- 页码标记 ---------- */
+.page-mark{margin:26px 0 6px;padding-top:8px;border-top:1px dashed #d1d5db;
+  color:#9ca3af;font-size:13px;text-align:right}
+
+/* ---------- 分页按钮 ---------- */
+nav.pager{display:flex;margin-top:44px;border-top:1px solid #e5e7eb;padding-top:18px}
+nav.pager a{flex:1;text-align:center;padding:12px 8px;text-decoration:none;
+  color:var(--ink);border-radius:8px;font-size:16px}
+nav.pager a:hover{background:var(--zh-bg);color:var(--accent)}
+nav.pager a.disabled{opacity:.4;pointer-events:none}
+nav.pager a.center{font-weight:700}
+
+/* ---------- 右下角模式切换按钮 ---------- */
+#modeBtn{position:fixed;right:20px;bottom:20px;z-index:30;width:52px;height:52px;
+  border:none;border-radius:50%;background:var(--accent);color:#fff;font-size:22px;
+  cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#modeBtn:hover{filter:brightness(1.08)}
+#modeTip{position:fixed;right:20px;bottom:80px;z-index:30;background:#111827;
+  color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;display:none}
+#modeBtn:hover + #modeTip{display:block}
+
+/* ---------- 显示模式（body[data-mode]） ---------- */
+body[data-mode="en"] .zh{display:none !important}
+body[data-mode="zh"] .en{display:none !important}
+body[data-mode="zh"] .zh{display:block !important}
+
+/* ---------- 锚点 / 窄屏 ---------- */
+h2,h3{scroll-margin-top:20px}
+@media (max-width:900px){
+  nav#toc{transform:translateX(-300px)}
+  nav#toc.show{transform:translateX(0)}
+  main{margin-left:0;padding:64px 18px 96px}
+  body.toc-open{overflow:hidden}
+}
+.ts-mark{margin:24px 0 4px;font:12.5px/1.4 "SF Mono",Menlo,Consolas,monospace;
+  color:#9ca3af;letter-spacing:.02em}
+.spk{display:inline-block;margin:26px 0 2px;padding:2px 10px;border-radius:999px;
+  background:#eef4ff;color:var(--accent);font-size:13px;font-weight:700;letter-spacing:.04em}
+.spk.answer{background:#fff7ed;color:#b45309}
+.note{background:#fffdf5;border:1px solid #f2e7c9;border-radius:8px;padding:12px 16px;
+  color:#6b7280;font-size:15px;line-height:1.6;margin:0 0 26px}
+</style>
+</head>
+<body data-mode="both">
+<nav id="toc"><h1>目录 / Contents</h1>
+<a class="l1">全篇合集</a>
+<a class="l2" href="#ch1">Chapter 1 · 目录 / Contents<span class="zh-inline">第 1 章：先把术语讲清楚——生成式 AI、深度学习、预测式 AI、预训练与微调</span></a>
+<a class="l2" href="#q1">Q1 · Generative AI vs. deep learning vs. predictive AI<span class="zh-inline">问题 1 · 生成式 AI、深度学习与预测式 AI</span></a>
+<a class="l3" href="#q1-a">The concentric circles: AI → ML → deep learning → generative AI<span class="zh-inline">同心圆结构：AI → 机器学习 → 深度学习 → 生成式 AI</span></a>
+<a class="l2" href="#q2">Q2 · Pre-trained model vs. fine-tuning<span class="zh-inline">问题 2 · 预训练模型与微调</span></a>
+<a class="l3" href="#q2-a">Three stages: pre-training → supervised fine-tuning → alignment<span class="zh-inline">三个阶段：预训练 → 监督微调 → 对齐</span></a>
+<a class="l2" href="#ch2">Chapter 2 · 目录 / Contents<span class="zh-inline">第 2 章：Transformer、扩散模型与视觉 Transformer</span></a>
+<a class="l2" href="#q3">Q3 · The transformer behind GPT<span class="zh-inline">问题 3 · GPT 背后的 transformer</span></a>
+<a class="l3" href="#q3-a">Attention is the mechanism; tokens are the atomic units<span class="zh-inline">注意力是机制，token 是原子单位</span></a>
+<a class="l2" href="#q4">Q4 · Diffusion models vs. vision transformers<span class="zh-inline">问题 4 · 扩散模型与视觉 Transformer</span></a>
+<a class="l3" href="#q4-a">Language is discrete and sequential; images are continuous and spatial<span class="zh-inline">语言离散有序，图像连续且具空间性</span></a>
+<a class="l2" href="#ch3">Chapter 3 · 目录 / Contents<span class="zh-inline">第 3 章：GenAI 适合做什么，又不适合做什么</span></a>
+<a class="l2" href="#q5">Q5 · Common use cases for GenAI<span class="zh-inline">问题 5 · GenAI 的常见用例</span></a>
+<a class="l3" href="#q5-a">Four buckets: copilots, agents, content creation, scientific discovery<span class="zh-inline">四大类：副驾、智能体、内容创作、科学发现</span></a>
+<a class="l2" href="#q6">Q6 · Where an LLM is a poor fit<span class="zh-inline">问题 6 · 什么场景不适合用 LLM</span></a>
+<a class="l3" href="#q6-a">Will it help? What is the right solution? Which model?<span class="zh-inline">它有用吗？正确方案是什么？选哪个模型？</span></a>
+<a class="l2" href="#ch4">Chapter 4 · 目录 / Contents<span class="zh-inline">第 4 章：从“复制一个销售员”到模型指标</span></a>
+<a class="l2" href="#q7">Q7 · A tennis-racket e-commerce app<span class="zh-inline">问题 7 · 网球拍电商应用</span></a>
+<a class="l3" href="#q7-a">Replicate the salesperson: elicit, retrieve, generate, present<span class="zh-inline">复制一个销售员：理解、检索、生成、呈现</span></a>
+<a class="l2" href="#q8">Q8 · Which model metrics matter up front<span class="zh-inline">问题 8 · 一开始要关注哪些模型指标</span></a>
+<a class="l3" href="#q8-a">Solve first, then measure<span class="zh-inline">先定解法，再定度量</span></a>
+<a class="l2" href="#ch5">Chapter 5 · 目录 / Contents<span class="zh-inline">第 5 章：底层结构——LLM 应用就是一支团队</span></a>
+<a class="l2" href="#q9">Q9 · Components of an LLM application<span class="zh-inline">问题 9 · LLM 应用的典型组件</span></a>
+<a class="l3" href="#q9-a">Planner, orchestrator, memory, LLM, tools<span class="zh-inline">规划者、编排器、记忆、LLM、工具</span></a>
+<a class="l2" href="#q10">Q10 · Monolith, RAG and agentic AI<span class="zh-inline">问题 10 · 单体、RAG 与智能体架构</span></a>
+<a class="l3" href="#q10-a">RAG is a resized team, not a different species<span class="zh-inline">RAG 是缩小版的团队，不是另一类物种</span></a>
+<a class="l2" href="#ch6">Chapter 6 · 目录 / Contents<span class="zh-inline">第 6 章：验证的几层防线与提示词的艺术</span></a>
+<a class="l2" href="#q11">Q11 · How important is validation?<span class="zh-inline">问题 11 · 验证有多重要</span></a>
+<a class="l3" href="#q11-a">Input → prompting → output → human in the loop<span class="zh-inline">输入 → 提示 → 输出 → 人工介入</span></a>
+<a class="l2" href="#q12">Q12 · Prompting: techniques and tips<span class="zh-inline">问题 12 · 提示词技巧与建议</span></a>
+<a class="l3" href="#q12-a">A prompt is an instruction to a human; newer models rewrite the rest<span class="zh-inline">提示词就是给人的指令；新模型会替你改写</span></a>
+<a class="l2" href="#ch7">Chapter 7 · 目录 / Contents<span class="zh-inline">第 7 章：多感官模型，以及如何跟上节奏</span></a>
+<a class="l2" href="#q13">Q13 · Multi-sensory models: beyond sight and sound<span class="zh-inline">问题 13 · 多感官模型：视觉与听觉之外</span></a>
+<a class="l3" href="#q13-a">From six-modality embeddings to electronic noses<span class="zh-inline">从六模态嵌入到电子鼻</span></a>
+<a class="l2" href="#q14">Q14 · Keeping up with the pace of innovation<span class="zh-inline">问题 14 · 如何跟上创新节奏</span></a>
+<a class="l3" href="#q14-a">Make peace with never being on top of everything<span class="zh-inline">接受“不可能全都跟上”</span></a>
+<a class="l2" href="#closing">Closing · Thanks and where to find Srujana<span class="zh-inline">收尾 · 致谢与联系方式</span></a>
+</nav>
+<button id="tocToggle" title="折叠 / 展开目录">☰</button>
+<main>
+<header class="chapter-head">
+<span class="chap-label">SE Radio 698</span>
+<h1>Building LLM-Based Apps with Srujana Merugu — bilingual reading edition</h1>
+<p class="chap-sub">与 Srujana Merugu 谈如何构建基于 LLM 的应用 —— 双语阅读版</p>
+</header>
+<a id="top"></a><div class="note">共 7 章 / 14 个问答。点击英文段落展开中文译文；右下角 🌐 在“仅英文 / 仅中文 / 中英对照”间切换；左侧目录可折叠，点击章号可跳转。</div><section id="ch1" class="chapter-block">
+<header class="chapter-head">
+<span class="chap-label">Chapter 1</span>
+<h1>Terms First: Generative AI, Deep Learning, Predictive AI, Pre-training and Fine-tuning</h1>
+<p class="chap-sub">第 1 章：先把术语讲清楚——生成式 AI、深度学习、预测式 AI、预训练与微调</p>
+</header>
+<div class="note">整理规则：移除原始字幕的逐句时间戳，按语义合并为段落，英文逐字保留原话（仅修正语音识别造成的口误与专有名词拼写），每段标注该段在原字幕中的起止时间。点击英文段落可展开中文译文；右下角 🌐 可切换“仅英文 / 仅中文 / 中英对照”。</div>
+<h2 id="q1">Q1 · Generative AI vs. deep learning vs. predictive AI<span class="zh-inline">问题 1 · 生成式 AI、深度学习与预测式 AI</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:01:57,749 → 00:02:05,429</div>
+<p class="en" title="点击显示 / 隐藏中文">The first one I wanted to ask is what is the difference between generative AI versus deep learning versus predictive AI?</p>
+<p class="zh">我想问的第一个问题是：生成式 AI、深度学习、预测式 AI，这三者之间有什么区别？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q1-a">The concentric circles: AI → ML → deep learning → generative AI<span class="zh-inline">同心圆结构：AI → 机器学习 → 深度学习 → 生成式 AI</span></h3>
+<div class="ts-mark">⏱ 00:02:05,439 → 00:02:19,830</div>
+<p class="en" title="点击显示 / 隐藏中文">Yeah, this is a great place to start. So before we get into the deeper nuances of generative AI, I really think we should clear up some of the vocabulary that gets tossed around.</p>
+<p class="zh">好，从这个话题开始很合适。在我们进入生成式 AI 更细的差别之前，我真的觉得应该先把那些被到处乱用的词汇澄清一下。</p>
+<div class="ts-mark">⏱ 00:02:19,830 → 00:02:57,750</div>
+<p class="en" title="点击显示 / 隐藏中文">So let's imagine a Venn diagram with nested circles. So the largest circle here would be AI that encompasses all kinds of intelligence that do not have a natural origin. Historically, these used to include even rule-based expert systems and smart search algorithms like the ones used in earlier versions of the Stockfish chess engine. However, the most important AI methods are the ones based on machine learning where we learn patterns from data. So, ML is sort of nested inside AI though nowadays they've become nearly synonymous.</p>
+<p class="zh">让我们想象一个由嵌套圆圈组成的维恩图。这里最大的圈是 AI，它涵盖所有并非源于自然的智能。历史上，这类东西甚至包括基于规则的专家系统，以及像早期版本 Stockfish 国际象棋引擎所用的那种智能搜索算法。不过，最重要的 AI 方法是基于机器学习的那些方法，也就是从数据中学习模式的方法。所以 ML 在某种意义上嵌套在 AI 之内，尽管如今两者几乎已经成了同义词。</p>
+<div class="ts-mark">⏱ 00:02:57,750 → 00:03:18,470</div>
+<p class="en" title="点击显示 / 隐藏中文">Now within machine learning the current dominant subclass of algorithms are deep learning methods and these are methods based on multi-layered neural networks and these include models such as RNNs, recurrent neural networks and CNNs, convolutional neural networks and also the most recent crop of generative AI models.</p>
+<p class="zh">而在机器学习内部，当前占主导地位的算法子类就是深度学习方法，这些方法基于多层神经网络，包括 RNN（循环神经网络）、CNN（卷积神经网络）这类模型，也包括最近这一批生成式 AI 模型。</p>
+<div class="ts-mark">⏱ 00:03:18,470 → 00:03:38,949</div>
+<p class="en" title="点击显示 / 隐藏中文">Now the generative AI models are the ones that ingest inputs and they generate artifacts of complex modalities like text, speech, images, video and so on and the ones that focus on language in particular for instance the original GPT models are called generative. LLMs where LLM stands for large language models.</p>
+<p class="zh">生成式 AI 模型是那种接收输入、并生成文本、语音、图像、视频等复杂模态产物的模型；其中专门聚焦语言的那些，比如最初的 GPT 模型，叫做生成式 LLM，LLM 指的就是大语言模型。</p>
+<div class="ts-mark">⏱ 00:03:38,949 → 00:03:49,990</div>
+<p class="en" title="点击显示 / 隐藏中文">So essentially we have these concentric circles of AI then ML then deep learning then generative AI and within that generative LLM.</p>
+<p class="zh">所以本质上我们得到这样一组同心圆：AI，然后是 ML，然后是深度学习，然后是生成式 AI，再往内是生成式 LLM。</p>
+<div class="ts-mark">⏱ 00:03:49,990 → 00:04:23,670</div>
+<p class="en" title="点击显示 / 隐藏中文">Now Priyanka you also asked me about predictive AI. This is sometimes referred to as discriminative AI and these are models that output numeric scores or vectors or categorical labels. Unlike the generative AI models that output complex artifacts like text and images, most of the ML work till recent years used to focus on predictive and discriminative models and that span different model classes like decision trees, kernel machines, linear models and neural networks.</p>
+<p class="zh">Priyanka，你还问到了预测式 AI。它有时也被称作判别式 AI，这类模型输出的是数值分数、向量或类别标签。与输出文本、图像这类复杂产物的生成式 AI 不同，直到最近几年，机器学习的大部分工作都集中在预测式与判别式模型上，覆盖了决策树、核机、线性模型和神经网络等不同模型类别。</p>
+<div class="ts-mark">⏱ 00:04:23,670 → 00:04:41,189</div>
+<p class="en" title="点击显示 / 隐藏中文">Now from an application point of view, classification of an email as spam or not would be something powered by predictive or discriminative methods while generating that email would require generative AI. So I hope that clears it up.</p>
+<p class="zh">从应用角度看，把一封邮件判断为垃圾邮件或不是垃圾邮件，这类工作是由预测式或判别式方法驱动的；而生成那封邮件本身则需要生成式 AI。希望这样解释清楚了。</p>
+<h2 id="q2">Q2 · Pre-trained model vs. fine-tuning<span class="zh-inline">问题 2 · 预训练模型与微调</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:04:41,189 → 00:04:53,110</div>
+<p class="en" title="点击显示 / 隐藏中文">I think it does and we can move on to the next terms I want you to define for me which is what is the pre-trained model versus when someone says you need to fine-tune a model.</p>
+<p class="zh">我觉得确实清楚了。那我们可以进入下一个我想请你定义的术语，就是什么是预训练模型，以及当有人说“你需要微调一个模型”时是什么意思。</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q2-a">Three stages: pre-training → supervised fine-tuning → alignment<span class="zh-inline">三个阶段：预训练 → 监督微调 → 对齐</span></h3>
+<div class="ts-mark">⏱ 00:04:53,120 → 00:05:04,629</div>
+<p class="en" title="点击显示 / 隐藏中文">Right. Right. Yeah. So to understand these terms pre-training and fine-tuning let's take a step back and look at how generative models are trained.</p>
+<p class="zh">对，对，是的。要理解预训练和微调这两个词，我们不妨先退一步，看看生成式模型是怎么被训练的。</p>
+<div class="ts-mark">⏱ 00:05:04,629 → 00:05:29,749</div>
+<p class="en" title="点击显示 / 隐藏中文">Now this process is a little different from the traditional supervised learning paradigm where we train models on labeled examples like emails marked as spam or not and traditionally this learning used to be for a specific task. Generative models on the other hand go through a multi-stage training process that closely mimics how humans learn and specialize.</p>
+<p class="zh">这个过程和传统的监督学习范式有点不同：在传统范式里，我们用带标签的样本来训练模型，比如标记好是不是垃圾邮件的邮件，而且传统上这种学习是为某一个特定任务服务的。而生成式模型走的是一个多阶段的训练过程，它非常像人类学习和专业化的方式。</p>
+<div class="ts-mark">⏱ 00:05:29,749 → 00:05:50,629</div>
+<p class="en" title="点击显示 / 隐藏中文">So here the first stage which is pre-training essentially gives the model broad education about the world. The model learns from massive amounts of unlabelled data that is we don't have any labels and these could be books, Wikipedia, public web and so on and this is done without any specific target task.</p>
+<p class="zh">这里第一个阶段就是预训练，它本质上给模型提供关于这个世界的广泛教育。模型从海量无标签数据中学习，也就是说我们手上没有任何标签，这些数据可以是书籍、维基百科、公开网页等等，而且这一步不针对任何具体的目标任务。</p>
+<div class="ts-mark">⏱ 00:05:50,629 → 00:06:13,510</div>
+<p class="en" title="点击显示 / 隐藏中文">So in this phase, the model learns broad patterns and reasoning structures just like how people learn foundational knowledge in school. For instance, a language model might learn grammar, idioms and context and a vision model would learn about spatial coherence and patterns like humans having five fingers and not six.</p>
+<p class="zh">所以在这个阶段，模型学到的是广泛的模式和推理结构，就像人们在学校里学基础知识那样。举例来说，语言模型可能学到语法、习语和上下文，而视觉模型会学到空间连贯性，以及“人有五根手指而不是六根”这类模式。</p>
+<div class="ts-mark">⏱ 00:06:13,510 → 00:06:30,710</div>
+<p class="en" title="点击显示 / 隐藏中文">And the result is a powerful foundation model which understands this broad domain of text or images and it understands it deeply enough to generate realistic continuations. So think of this as some sort of powerful autocomplete.</p>
+<p class="zh">得到的结果就是一个强大的基础模型，它理解文本或图像这个广阔的领域，而且理解得足够深，能够生成逼真的后续内容。你可以把它想成某种非常强大的自动补全。</p>
+<div class="ts-mark">⏱ 00:06:30,710 → 00:06:54,310</div>
+<p class="en" title="点击显示 / 隐藏中文">Now once we are done with this pre-training stage, the next stage is the supervised fine-tuning stage and this is similar to vocational training of humans for specific professions. So here what we do is tweak the model parameters for a particular task or set of tasks using label data. Right?</p>
+<p class="zh">预训练阶段结束之后，下一个阶段就是监督微调阶段，这类似于给人类做特定职业的职业培训。这里我们做的是用带标签的数据，针对某个任务或一组任务去调整模型参数。对吧？</p>
+<div class="ts-mark">⏱ 00:06:54,310 → 00:07:29,749</div>
+<p class="en" title="点击显示 / 隐藏中文">Now LLM providers like Google or OpenAI already do some fine-tuning for very common tasks like say summarization, question answering and so on. But in some cases, organizations might want to fine-tune pre-trained models on their proprietary data to further enhance. the performance. So they use a variety of methods and these span a large spectrum from updating all of the model parameters to adjusting just a few using lightweight techniques like LoRA, which is low rank adaptation.</p>
+<p class="zh">像 Google 或 OpenAI 这样的 LLM 提供商，已经针对摘要、问答等非常常见的任务做了一些微调。但在某些情况下，组织可能想用自己专有的数据对预训练模型做微调，以进一步提升性能。因此他们会用各种方法，从更新全部的模型参数，到只用 LoRA（低秩适配）这类轻量技术调整少数参数，跨度很大。</p>
+<div class="ts-mark">⏱ 00:07:29,749 → 00:07:59,270</div>
+<p class="en" title="点击显示 / 隐藏中文">Now I want to mention that in addition to pre-training and fine-tuning that you asked about Priyanka, there's actually an important third stage which is alignment. So this is about guiding the model's behavior to ensure that the responses are helpful, safe and aligned with human expectations. So this stage is a bit like giving people performance feedback after they are on the job. So the model is already generating responses and then we are flagging it as good or not.</p>
+<p class="zh">我还想提一点：除了你问到的预训练和微调，其实还有很重要的第三个阶段，也就是对齐（alignment）。它讲的是引导模型的行为，确保回答是有帮助的、安全的、符合人类期望的。这个阶段有点像员工上岗之后给他们做绩效反馈：模型已经在生成回答了，然后我们给它标记好或不好。</p>
+<div class="ts-mark">⏱ 00:07:59,270 → 00:08:27,430</div>
+<p class="en" title="点击显示 / 隐藏中文">And this step uses techniques like reinforcement learning from human feedback that's called RLHF and now there are more recent techniques like PPO (proximal policy optimization), DPO which stands for direct preference optimization. Well, let's not bother about the various techniques, but the whole idea here is that the models are now trained to prefer responses that are better suited for human preferences.</p>
+<p class="zh">这一步使用的技术包括基于人类反馈的强化学习，也就是 RLHF；现在还有更新的技术，比如 PPO（近端策略优化）和 DPO（直接偏好优化）。这些具体技术我们就不深究了，核心思想是让模型学会偏好那些更符合人类喜好的回答。</p>
+<div class="ts-mark">⏱ 00:08:27,440 → 00:08:51,110</div>
+<p class="en" title="点击显示 / 隐藏中文">Now, outside the ML community, folks have been using fine-tuning to refer to any form of customization, whether that's supervised fine-tuning or alignment or even prompting it. Right? So that kind of works informally but in technical settings it's better to use fine-tuning to refer to the supervised fine-tuning step.</p>
+<p class="zh">在机器学习圈子之外，人们一直用“微调”来指任何形式的定制化，不管是监督微调、对齐，甚至只是写提示词。这在非正式场合还行，但在技术语境里，最好把微调专门用来指监督微调这一步。</p>
+
+<p class="back-top"><a href="#top">↑ 回到顶部</a></p></section><section id="ch2" class="chapter-block">
+<header class="chapter-head">
+<span class="chap-label">Chapter 2</span>
+<h1>Transformers, Diffusion Models and Vision Transformers</h1>
+<p class="chap-sub">第 2 章：Transformer、扩散模型与视觉 Transformer</p>
+</header>
+<div class="note">整理规则同第 1 章：移除逐句时间戳，按语义合并段落，英文保留原话（仅修正语音识别口误），每段标注原字幕起止时间。</div>
+<h2 id="q3">Q3 · The transformer behind GPT<span class="zh-inline">问题 3 · GPT 背后的 transformer</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:08:51,110 → 00:09:00,870</div>
+<p class="en" title="点击显示 / 隐藏中文">It would make sense to move on to the next question which is also important which is the term transformers which is used in GPTs. What does that do?</p>
+<p class="zh">接下来进入下一个问题会比较好，也是个很重要的问题：GPT 里用到的 transformer 这个术语，它到底在做什么？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q3-a">Attention is the mechanism; tokens are the atomic units<span class="zh-inline">注意力是机制，token 是原子单位</span></h3>
+<div class="ts-mark">⏱ 00:09:00,880 → 00:09:18,150</div>
+<p class="en" title="点击显示 / 隐藏中文">Right. Right. Let's see the T in GPT actually stands for the transformer architecture and that is the core model architecture powering today's LLMs. So this was first proposed in 2017 in the famous Attention Is All You Need paper.</p>
+<p class="zh">对，对。GPT 里的那个 T，其实代表的就是 transformer 架构，它是今天所有 LLM 背后的核心模型架构。这个架构最早是在 2017 年那篇著名的《Attention Is All You Need》论文里提出的。</p>
+<div class="ts-mark">⏱ 00:09:18,160 → 00:09:49,191</div>
+<p class="en" title="点击显示 / 隐藏中文">and it's designed around the idea of attention which is essentially a mechanism that lets the model focus on the most relevant parts of the input when it's trying to either create an embedding or generate predictions. So typically in language models we encode input sentences as sequences of tokens. Tokens are essentially parts of words and you can think of these tokens as atomic units of the. model's language.</p>
+<p class="zh">它的设计围绕“注意力”（attention）这个理念展开：这本质上是一种机制，让模型在创建嵌入或生成预测时，把注意力集中在输入里最相关的部分。通常在语言模型里，我们把输入的句子编码成一个个 token 序列。token 本质上就是词的一部分，你可以把这些 token 看成模型所使用的语言的原子单位。</p>
+<div class="ts-mark">⏱ 00:09:49,200 → 00:10:15,030</div>
+<p class="en" title="点击显示 / 隐藏中文">Now in earlier language models like RNNs, we used to process this input data step by step in a sequential manner. But in transformers, we handle all tokens in parallel and that makes it highly flexible and scalable. In fact, this was the innovation that made it feasible for us to build these massive models with billions of parameters.</p>
+<p class="zh">在更早的语言模型（比如 RNN）里，我们要按顺序一步一步地处理这些输入数据。而在 transformer 里，我们并行处理所有 token，这让它非常灵活、可扩展。事实上正是这个创新，让构建拥有数十亿参数的超大模型变得可行。</p>
+<div class="ts-mark">⏱ 00:10:15,030 → 00:10:47,670</div>
+<p class="en" title="点击显示 / 隐藏中文">Now to go a little deeper in the transformer architecture, we have two main components. One is the encoder and the other is the decoder. Now the encoder takes the input, our sequence of tokens and it processes it through layers of self attention. That is each token gets to look at all the other tokens and this enables the model to understand relationships between all parts of the input and as a result we get a set of very rich contextual embeddings.</p>
+<p class="zh">再深入一点看 transformer 架构，它有两个主要组件：一个是编码器（encoder），另一个是解码器（decoder）。编码器接收输入，也就是我们的 token 序列，并通过一层层的自注意力来处理它，也就是每个 token 都能看到其他所有 token，这让模型理解输入各部分之间的关系。结果我们得到一组非常丰富的上下文嵌入。</p>
+<div class="ts-mark">⏱ 00:10:47,680 → 00:11:04,389</div>
+<p class="en" title="点击显示 / 隐藏中文">Embeddings are nothing other than just vectors, right? So we have representations for each of the token in the form of a numeric vector and that encodes the meaning of the sentence. So essentially we are translating the input text to a vector.</p>
+<p class="zh">嵌入不过就是向量，对吧？所以我们为每个 token 都得到了一种数值向量形式的表示，它编码了句子的含义。本质上我们是在把输入文本翻译成一个向量。</p>
+<div class="ts-mark">⏱ 00:11:04,389 → 00:11:29,509</div>
+<p class="en" title="点击显示 / 隐藏中文">Now the decoder takes these embedding representations or vectors and again uses the attention mechanism to generate output text one token at a time. Now some of the earlier models that were around like Google's T5 had both encoder and decoder. Most of the current generative LLMs like GPT only use the decoder and it's optimized for text generation.</p>
+<p class="zh">解码器则接收这些嵌入表示或向量，同样使用注意力机制，一次一个 token 地生成输出文本。早期的一些模型，比如 Google 的 T5，编码器和解码器都具备。当前大多数生成式 LLM（比如 GPT）只用解码器，它是为文本生成优化的。</p>
+<div class="ts-mark">⏱ 00:11:29,509 → 00:11:46,069</div>
+<p class="en" title="点击显示 / 隐藏中文">And of course we also have models like BERT which only use the encoder because it's targeted towards understanding the text doesn't have generative responsibilities and you know now we've gone beyond text to other modalities and some of these ideas are being used there as well.</p>
+<p class="zh">当然我们也还有 BERT 这样的模型，它只用编码器，因为它的目标是理解文本，不承担生成职责。而如你所知，如今我们已经从文本走向其他模态，其中一些思路在那里也被用上了。</p>
+<h2 id="q4">Q4 · Diffusion models vs. vision transformers<span class="zh-inline">问题 4 · 扩散模型与视觉 Transformer</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:11:46,079 → 00:12:04,712</div>
+<p class="en" title="点击显示 / 隐藏中文">Yeah. So based on what you just said where we go beyond the text and we use multimodal which is both images and videos or anything else could you talk to us about two other terms which is diffusion model versus vision transformers. Oh yeah. Yeah.</p>
+<p class="zh">好。那基于你刚才说的，当我们走出文本、使用包括图像和视频在内的多模态，或者别的东西时，能不能再给我们讲两个术语：扩散模型与视觉 Transformer。</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q4-a">Language is discrete and sequential; images are continuous and spatial<span class="zh-inline">语言离散有序，图像连续且具空间性</span></h3>
+<div class="ts-mark">⏱ 00:12:04,712 → 00:12:37,590</div>
+<p class="en" title="点击显示 / 隐藏中文">I mean I'm glad you brought this up because now we've made a lot of progress on vision models and most of the GenAI tools that we use like ChatGPT actually support both vision and language and in fact audio too. So while folks were exploring language focused generative models, there was also this big parallel effort on image generation and this separate evolution came about because of a fundamental difference between language and image modalities.</p>
+<p class="zh">很高兴你提到这一点，因为现在我们在视觉模型上已经取得了很大进展，我们常用的大多数 GenAI 工具（比如 ChatGPT）其实同时支持视觉和语言，事实上还支持音频。所以当大家在探索以语言为中心的生成式模型时，还有一股并行的巨大力量在做图像生成。这种各自独立的演化，源于语言和图像这两种模态的根本差异。</p>
+<div class="ts-mark">⏱ 00:12:37,590 → 00:13:01,509</div>
+<p class="en" title="点击显示 / 隐藏中文">So if you think about it, language is discrete and sequential. So words come in a fixed order and that results in a distinct meaning and so predicting the next token made a lot of sense. Images on the other hand are continuous and spatial and the meaning emerges from patterns across pixels rather than their order.</p>
+<p class="zh">你想想，语言是离散的、有顺序的，词按固定顺序出现，从而产生确定的含义，所以预测下一个 token 就非常合理。而图像是连续的、空间性的，含义来自像素之间形成的模式，而不是它们的顺序。</p>
+<div class="ts-mark">⏱ 00:13:01,509 → 00:13:18,629</div>
+<p class="en" title="点击显示 / 隐藏中文">So transformer architectures which excelled at handling dependencies across a sequence of tokens were a natural fit for a language. But for image models, we needed architectures that could deal with noise and spatial coherence.</p>
+<p class="zh">所以那些擅长处理 token 序列依赖关系的 transformer 架构，天生适合语言。但对于图像模型，我们需要能处理噪声和空间连贯性的架构。</p>
+<div class="ts-mark">⏱ 00:13:18,629 → 00:13:55,990</div>
+<p class="en" title="点击显示 / 隐藏中文">So it turned out that diffusion models which were first studied in physics were a good fit. So these diffusion models learn to create images using a simple but powerful idea. And the idea is something like this. You take real pictures, gradually add random noise until the picture becomes completely unrecognizable and then we train the model to reverse this process via what we call it denoising. So essentially we recover the original image by removing one step at a time, one iteration at a time.</p>
+<p class="zh">结果发现，最早在物理学中被研究的扩散模型恰好合适。这些扩散模型通过一个简单却强大的思路学会生成图像。思路大致是这样的：拿真实图片，逐步加入随机噪声，直到图片变得完全不可辨认，然后训练模型通过我们所说的“去噪”来逆转这个过程。本质上我们是一次一步、一次迭代一步地把原图恢复出来。</p>
+<div class="ts-mark">⏱ 00:13:55,990 → 00:14:20,949</div>
+<p class="en" title="点击显示 / 隐藏中文">Once we train this model over millions of images, it learns visual patterns that make an image look real like the edges, the lighting, perspective, texture and all that. Once we have a trained model, we run this model in reverse. So we start from random noise and then we do this iterative denoising one step at a time until we have a coherent image.</p>
+<p class="zh">在数百万张图像上训练之后，模型就学到了让图像看起来真实的视觉模式，比如边缘、光照、透视、纹理等等。等我们有了训练好的模型，就把它反向运行：从随机噪声开始，一步一步做这种迭代去噪，直到得到一张连贯的图像。</p>
+<div class="ts-mark">⏱ 00:14:20,949 → 00:14:55,189</div>
+<p class="en" title="点击显示 / 隐藏中文">Now given some input text instructions or a reference image, if you want to generate an image, we first encode those inputs as vectors and those vectors steer this image generation. So you can think of diffusion models as digital artists who are splattering paint all around and then they're sculpting some order out of chaos. So in essence the model turns that random spray of paint into realistic images one brush stroke at a time.</p>
+<p class="zh">给定一些文本指令或参考图像，如果我们要生成图像，就先把这些输入编码成向量，再用这些向量去引导图像生成。你可以把扩散模型想象成数字艺术家：先到处泼洒颜料，然后从混沌中雕琢出秩序。本质上，模型把那阵随机的颜料喷洒，一笔一笔地变成逼真的图像。</p>
+<div class="ts-mark">⏱ 00:14:55,189 → 00:15:03,590</div>
+<p class="en" title="点击显示 / 隐藏中文">and most of the earlier versions of DALL-E and Stable Diffusion were this pure diffusion models. So that's about the diffusion models.</p>
+<p class="zh">早期大多数版本的 DALL·E 和 Stable Diffusion 就是这种纯粹的扩散模型——扩散模型大致就是这些。</p>
+<div class="ts-mark">⏱ 00:15:03,590 → 00:15:21,030</div>
+<p class="en" title="点击显示 / 隐藏中文">Now while diffusion models were perfecting this image generation we also had big advances in the field of image understanding and that was done through Vision Transformers, or ViT. The second class of models that you asked about.</p>
+<p class="zh">而在扩散模型把图像生成打磨到位的同时，图像理解领域也取得了巨大进步，这靠的是视觉 Transformer，也就是 ViT，也就是你问的第二类模型。</p>
+<div class="ts-mark">⏱ 00:15:21,030 → 00:15:59,030</div>
+<p class="en" title="点击显示 / 隐藏中文">So the core innovation in ViT is that we treat an image exactly like a sentence. So we break the image into a sequence of small patches or visual tokens and then we feed it into a standard transformer architecture. The one that we talked about a little while ago. Now this allows the model to learn not only local but long range dependencies across all the tokens of the image. This was not possible with the earlier generation of vision models which were like focused only on the local dependencies.</p>
+<p class="zh">ViT 的核心创新是把一张图像当成一句话来处理：我们把图像切成一系列小图块，也就是视觉 token，然后喂给标准的 transformer 架构——就是我们刚才讲的那个。这让模型不仅能学到局部依赖，还能学到图像所有 token 之间的长程依赖。这在上一代只关注局部依赖的视觉模型上是做不到的。</p>
+<div class="ts-mark">⏱ 00:15:59,030 → 00:16:16,470</div>
+<p class="en" title="点击显示 / 隐藏中文">So ViTs proved that the power of attention mechanism which really transformed language understanding could be equally transformative for vision and soon it became the most dominant choice for visual understanding.</p>
+<p class="zh">所以 ViT 证明了：真正改变了语言理解的注意力机制的力量，在视觉上同样具有变革性。很快它就成了视觉理解领域最主流的方案。</p>
+<div class="ts-mark">⏱ 00:16:16,470 → 00:16:56,389</div>
+<p class="en" title="点击显示 / 隐藏中文">Now given that we have these tools for generation and understanding the obvious next step was to merge these two and that led to diffusion transformers. So we had diffusion and we have transformers it's called DiTs and these models essentially take the ViT architecture and use that to replace the traditional backbone used in denoising in the diffusion model. So we kind of like merge these two and this fusion is really the bedrock of our modern highly scalable and realistic video generation systems like OpenAI Sora.</p>
+<p class="zh">既然我们有了用于生成和理解的工具，顺理成章的下一步就是把两者融合，这就带来了扩散 Transformer。我们有扩散也有 transformer，它被叫做 DiTs。这些模型本质上采用 ViT 架构，并用它替换掉扩散模型去噪流程中使用的传统骨干网络。我们算是把两者合并了。而这种融合，正是今天高度可扩展、高度逼真的视频生成系统（比如 OpenAI 的 Sora）的基石。</p>
+<div class="ts-mark">⏱ 00:16:56,389 → 00:17:08,630</div>
+<p class="en" title="点击显示 / 隐藏中文">So we have now all of these cool models and we have both the vision and language merged in unified models as well because we have transformers and diffusion models combined.</p>
+<p class="zh">所以现在我们有了所有这些很酷的模型，也有了把视觉和语言合并起来的统一模型，因为我们已经把 transformer 和扩散模型结合在了一起。</p>
+
+<p class="back-top"><a href="#top">↑ 回到顶部</a></p></section><section id="ch3" class="chapter-block">
+<header class="chapter-head">
+<span class="chap-label">Chapter 3</span>
+<h1>What GenAI Is Good For — and Where It Is Not</h1>
+<p class="chap-sub">第 3 章：GenAI 适合做什么，又不适合做什么</p>
+</header>
+<div class="note">整理规则同前：移除逐句时间戳，按语义合并段落，英文保留原话（仅修正语音识别口误），每段标注原字幕起止时间。</div>
+<h2 id="q5">Q5 · Common use cases for GenAI<span class="zh-inline">问题 5 · GenAI 的常见用例</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:17:08,630 → 00:17:45,830</div>
+<p class="en" title="点击显示 / 隐藏中文">Wow, this is fascinating and it would make sense to go to the next part now that we've got the definitions out of the way. We have discussed use cases in other episodes which we did on large language models, but it was mainly to do with code generation and debugging and programming. But this area is also transforming areas like video creation like you just alluded to text editing and even medical sciences. From your experience, what are common use cases where Genai is used?</p>
+<p class="zh">哇，这很有意思。既然定义部分已经讲完，接下来进入下一部分会比较顺。我们在其他讲大语言模型的节目里也讨论过使用场景，但主要集中在代码生成、调试和编程。不过这个领域也在改变视频创作（就像你刚提到的）、文本编辑，甚至医学。以你的经验，GenAI 常见的用例有哪些？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q5-a">Four buckets: copilots, agents, content creation, scientific discovery<span class="zh-inline">四大类：副驾、智能体、内容创作、科学发现</span></h3>
+<div class="ts-mark">⏱ 00:17:45,840 → 00:18:13,190</div>
+<p class="en" title="点击显示 / 隐藏中文">Yeah. And it's really true that there's so many use cases right now. And it's pretty remarkable how things are shaping up and it's really become a very versatile engine that's reshaping a lot of domains. And if you look at the landscape today, I would group the most impactful GenAI use cases into four main buckets.</p>
+<p class="zh">是的。现在确实有非常多的用例，而且事情演变得相当惊人，它已经变成一个非常多才多艺的引擎，正在重塑很多领域。看今天的格局，我会把最有影响力的 GenAI 用例归成四大类。</p>
+<div class="ts-mark">⏱ 00:18:13,190 → 00:19:04,230</div>
+<p class="en" title="点击显示 / 隐藏中文">The first one is really where it started for most of us and that is chat bots or software knowledge copilots like ChatGPT, Gemini and Claude and these are systems designed to augment human intelligence and productivity. What makes them so powerful is their dual capability. On one hand, these co-pilots interact with humans in our natural modalities like text, audio, images or even video and on the other hand they can also talk to automated tools through API calls. So this bridging capability is a game changer. On top of that the underlying models also come with world knowledge. They're getting progressively better at reasoning, planning, and they can tap into internet resources when needed.</p>
+<p class="zh">第一类正是对大多数人来说的起点：聊天机器人或知识副驾（copilot），比如 ChatGPT、Gemini、Claude。这些系统用来增强人的智能和生产力。它们强大之处在于双重能力：一方面，这些副驾以我们自然的模态（文本、音频、图像甚至视频）与人交互；另一方面，它们也能通过 API 调用与自动化工具对话。这种桥接能力是改变游戏规则的关键。在此之上，底层模型还自带世界知识，它们在推理、规划上越来越好，必要时还能调用互联网资源。</p>
+<div class="ts-mark">⏱ 00:19:04,230 → 00:19:53,590</div>
+<p class="en" title="点击显示 / 隐藏中文">As we all know, for the software engineering community, this shift has been transformative given how quickly people have adopted all of these code-centric GenAI tools like GitHub, Copilot, and Cursor AI. Most of you I'm sure are already using these tools for code refactoring, debugging, for unit test, design documents and so on. It's the same story in all knowledge-intensive domains. So I don't have to go into details there. In fact, I would say that for most knowledge workers, tools like Microsoft Copilot have become the ultimate personal assistants because they handle everything from meeting summaries, email drafts and even creating complex reports. So that's the first big bucket.</p>
+<p class="zh">大家都知道，对软件工程社区来说，这个转变是革命性的：人们很快接受了以代码为中心的 GenAI 工具，比如 GitHub Copilot 和 Cursor。你们大多数人应该已经在用它们做代码重构、调试、单元测试、设计文档等等。在所有知识密集型领域，都是同样的故事，所以我不用细讲。事实上我要说，对大多数知识工作者来说，Microsoft Copilot 这类工具已经成了终极的个人助理，因为它们包办了从会议纪要、邮件草稿到生成复杂报告的这一切。</p>
+<div class="ts-mark">⏱ 00:19:53,590 → 00:20:39,029</div>
+<p class="en" title="点击显示 / 隐藏中文">Now the second class of use cases revolves around process automation and agentic systems. Now unlike co-pilots where we still have a human in the loop, these are autonomous agents and they can plan and execute multi-step tasks on their own. So typically these agents would handle workflows that would normally be assigned to a human, something like auditing suspicious e-commerce transactions, planning travel, doing some analysis of stocks. And increasingly we are seeing customized task specific agents being built for various domains on top of frameworks like OpenAI Assistants API AutoGen and CrewAI.</p>
+<p class="zh">第二类用例围绕流程自动化与智能体系统。与副驾不同（副驾仍然需要人在回路中），这些是自主智能体，它们能自己规划并执行多步任务。通常这类智能体会处理原本交给人的工作流，比如审计可疑电商交易、规划旅行、分析股票。我们也越来越多地看到，在 OpenAI Assistants API、AutoGen、CrewAI 这类框架之上，为各领域构建定制的、任务特定的智能体。</p>
+<div class="ts-mark">⏱ 00:20:39,029 → 00:21:54,549</div>
+<p class="en" title="点击显示 / 隐藏中文">Now apart from these first two buckets there is a very important third bucket that most of us seem to be encountering which is multimodal content design and creation. And this is the creative frontier of Gen AI. As we just now discussed, we have these powerful diffusion transformer and neural radiance based models. And these include the latest versions of DALL-E, Veo and DreamFusion. DreamFusion is the one for generating 3D scenes. And these models can generate highly realistic output images, video, 3D models from text or even other reference input. And they can do this with high fidelity and coherent style. And the same is now true for audio models which can be used to generate music, human speech, and even environmental sounds. And as a result of all of this, we are seeing a dramatic overhauling of content creation workflows across advertising, across film making, game design, architecture design and a lot of other domains.</p>
+<p class="zh">除了前两类，还有非常重要的第三类：多模态内容设计与创作，这是 GenAI 的创意前沿。如我们刚才讨论的，我们有了强大的扩散 Transformer 和基于神经辐射场的模型，包括最新版本的 DALL·E、Veo 和 DreamFusion。DreamFusion 是用来生成 3D 场景的那个。这些模型能从文本甚至其他参考输入，生成高度逼真的图像、视频、3D 模型，而且保真度高、风格一致。音频模型现在也是如此，可以生成音乐、人声，甚至环境音。由于这一切，我们看到广告、电影制作、游戏设计、建筑设计等大量领域的内容创作工作流正在被剧烈重构。</p>
+<div class="ts-mark">⏱ 00:21:54,549 → 00:22:57,830</div>
+<p class="en" title="点击显示 / 隐藏中文">Now apart from these three buckets that we might have encountered in our everyday lives, there is an important fourth bucket which is actually the most profound one and that is scientific discovery. If you saw last year's Nobel Prize awards, you would definitely relate to this. So here GenAI is acting as an instrument of science in various application domains and one important use case is custom models to generate new structured artifacts. For instance, models like AlphaFold 3 are helping design entirely new protein structures and molecules which is accelerating drug discovery in ways that used to be unthinkable a few years ago. Apart from this, another critical work stream is generation of synthetic data sets that mimic real data and that's particularly important for high stakes domains like healthcare and finance where privacy and safety are very important.</p>
+<p class="zh">除了日常生活中会遇到的三类，还有重要的第四类，也是其实最深刻的一类：科学发现。如果你看过去年的诺贝尔奖，肯定能联想到。在这里，GenAI 在各应用领域充当科学仪器。一个重要用例是用定制模型生成新的结构化产物，比如 AlphaFold 3 这类模型在设计全新的蛋白质结构和分子，这正在以几年前无法想象的方式加速药物发现。除此之外，另一条关键路径是生成模拟真实数据的合成数据集，这对医疗、金融这类隐私与安全至关重要的高风险领域尤其重要。</p>
+<div class="ts-mark">⏱ 00:22:57,830 → 00:23:16,070</div>
+<p class="en" title="点击显示 / 隐藏中文">So just to sum up Priyanka, the use cases seeing rapid adoption are the ones that involve high volume knowledge synthesis or complex creative generation or foundational discovery where the alternative would have been very time consuming and an expensive human process.</p>
+<p class="zh">所以总结一下，Priyanka：正在被快速采用的用例，是那些涉及大批量知识综合、复杂创意生成或基础性发现的场景——在这些场景里，替代方案原本是非常耗时且昂贵的人工流程。</p>
+<h2 id="q6">Q6 · Where an LLM is a poor fit<span class="zh-inline">问题 6 · 什么场景不适合用 LLM</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:23:16,080 → 00:23:28,710</div>
+<p class="en" title="点击显示 / 隐藏中文">Okay, that's great. And since we are doing a show on how to build an LLM based application, where does it not make sense to use an LLM?</p>
+<p class="zh">好，太棒了。既然我们这期节目讲的是如何构建基于 LLM 的应用，那么哪些场景下用 LLM 并不合适？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q6-a">Will it help? What is the right solution? Which model?<span class="zh-inline">它有用吗？正确方案是什么？选哪个模型？</span></h3>
+<div class="ts-mark">⏱ 00:23:28,720 → 00:24:11,909</div>
+<p class="en" title="点击显示 / 隐藏中文">Yeah. Now given all the hype around generative AI, right, it's really really important to have a decision framework for building a GenAI application. And there really are three big questions here. The first is the one that you asked, is it going to help or not? Right? So we need to sort that out and the second one is what's the right solution approach and the third one is around model choices but the very first one is the most important and critical one. Now to understand why LLMs might not be the optimal choice for some applications we need to first consider the relative strengths and weaknesses of these GenAI models.</p>
+<p class="zh">是的。考虑到生成式 AI 周围的种种炒作，建立一套构建 GenAI 应用的决策框架真的非常重要。这里其实有三个大问题：第一就是你问的，它到底有没有帮助？这个得先弄清楚；第二是正确的解决方案思路是什么；第三是关于模型选择。但第一个问题最重要也最关键。要理解为什么 LLM 在某些应用里可能不是最优选择，我们得先看这些 GenAI 模型相对的优势和劣势。</p>
+<div class="ts-mark">⏱ 00:24:11,909 → 00:25:02,630</div>
+<p class="en" title="点击显示 / 隐藏中文">So if you think about it these models come with built-in world knowledge. They offer very powerful understanding and generation capabilities across unstructured modalities like text images and the downside though is that they can result in high latency and computation cost and often they can hallucinate or lead to safety risks. So for any application we need to really evaluate what these models offer relative to the current baselines. Now the benefits could be in the form of the improved time to solve, improved quality, a reduction in cost or new capabilities that were not possible before. Now this evaluation is critical because if we don't do it, we might end up with poor choices.</p>
+<p class="zh">你想想，这些模型自带世界知识，在文本、图像这类非结构化模态上提供了非常强大的理解和生成能力。但缺点在于延迟高、算力成本高，而且经常会幻觉，或者带来安全风险。所以对任何应用，我们都要评估这些模型相对于当前基线到底提供了什么。好处可能体现在缩短解决时间、提升质量、降低成本，或者带来以前做不到的新能力。</p>
+<div class="ts-mark">⏱ 00:25:02,630 → 00:25:42,710</div>
+<p class="en" title="点击显示 / 隐藏中文">Now broadly speaking, there are three groups of applications where GenAI models turn out to be a poor fit when we do this evaluation of benefits. And let me call out these three groups. The first one is applications that do not involve understanding or generation over unstructured input like text and images. And obviously because the models forte is this unstructured input. So if we are not dealing with it maybe we don't need them as much. And examples here include inventory optimization or structured predictive analytics based on tabular numeric data.</p>
+<p class="zh">这个评估很关键，因为不做的话就可能选错。大致来说，有三类应用在评估收益后会显得不适合 GenAI 模型。我把这三类点出来。第一类是不涉及对文本、图像这类非结构化输入做理解或生成的应用。显然，因为模型的强项就是这类非结构化输入，如果我们不处理这类东西，可能就不那么需要它们。这里的例子包括库存优化，或基于表格数值数据的结构化预测分析。</p>
+<div class="ts-mark">⏱ 00:25:42,710 → 00:26:20,310</div>
+<p class="en" title="点击显示 / 隐藏中文">Now the second group includes high stakes applications which are centered around understanding but not generation of unstructured inputs and this could be like fraud detection, medical diagnosis. Here we are still dealing with unstructured inputs but we are only understanding and the accuracy bar is really high and usually for such task we also have a lot of task specific label data. So it's better to train highly accurate and controllable encoder models that can be efficiently retrained as new data keeps coming in than go to generative models.</p>
+<p class="zh">第二类是高风险的、以理解而非生成非结构化输入为核心的应用，比如欺诈检测、医学诊断。这里我们仍在处理非结构化输入，但我们只做理解，而准确率的要求非常高。而且这类任务通常我们有大量任务特定的标签数据。所以更好的做法是训练高度准确、可控的编码器模型，它们能在新数据不断到来时高效地重新训练，而不是用生成式模型。</p>
+<div class="ts-mark">⏱ 00:26:20,310 → 00:27:16,390</div>
+<p class="en" title="点击显示 / 隐藏中文">Now the third group includes realtime high volume low latency systems like transaction scoring or e-commerce product search ranking where the computational cost and the inherent latency of generative models just makes them impractical for production use. Yeah, I mean now of course I can go into more detail but these are the three broad buckets. If I were to summarize this, if you needed an application with a lot of accuracy and it has already been worked on with pre-existing modeling and an solution exists, then don't go and use generative AI in these cases cuz it would not make sense and also the fact that you might have some latency requirements that have to be met which your current app does then do not move to creating an LLM based app.</p>
+<p class="zh">第三类包括实时、大流量、低延迟的系统，比如交易评分或电商商品搜索排序，这里生成式模型的计算成本和固有延迟使它们在线上生产环境不实用。当然我可以讲得更细，但大致就是这三类。如果让我总结：如果你需要一个准确性要求很高的应用，而且它已经用现有建模方式做过、方案已经存在，那就别上生成式 AI，因为没意义；同样，如果你有必须满足的延迟要求，而当前应用已经满足，也就不要改成基于 LLM 的应用。</p>
+
+<p class="back-top"><a href="#top">↑ 回到顶部</a></p></section><section id="ch4" class="chapter-block">
+<header class="chapter-head">
+<span class="chap-label">Chapter 4</span>
+<h1>From the Salesperson Analogy to Model Metrics</h1>
+<p class="chap-sub">第 4 章：从“复制一个销售员”到模型指标</p>
+</header>
+<div class="note">整理规则同前：移除逐句时间戳，按语义合并段落，英文保留原话（仅修正语音识别口误），每段标注原字幕起止时间。</div>
+<h2 id="q7">Q7 · A tennis-racket e-commerce app<span class="zh-inline">问题 7 · 网球拍电商应用</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:27:16,400 → 00:27:53,190</div>
+<p class="en" title="点击显示 / 隐藏中文">Absolutely. Yeah. Let's move on to the next part of the show which is we're going to talk about how we are going to choose a right model to build an LLM based application. And for this I wanted to ask you the how based on an illustrative application. Suppose I'm building an e-commerce app to buy tennis rackets and the goal is to connect tennis buyers with the products they love be it a racket or an accessory. How could a gen AI based app help here?</p>
+<p class="zh">完全同意。那我们进入节目的下一部分：如何为构建基于 LLM 的应用挑选合适的模型。对此我想用一个示例应用来请教你。假设我在做一个买网球拍的电商应用，目标是把网球买家和他们会喜欢的产品（无论是球拍还是配件）连接起来。一个基于 GenAI 的应用在这里能怎么帮忙？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q7-a">Replicate the salesperson: elicit, retrieve, generate, present<span class="zh-inline">复制一个销售员：理解、检索、生成、呈现</span></h3>
+<div class="ts-mark">⏱ 00:27:53,200 → 00:28:24,789</div>
+<p class="en" title="点击显示 / 隐藏中文">Oh yeah that's a great example. So when we are building an app say in this case to connect tennis buyers to products or for that matter any rich app it's almost never a single task like I mentioned the product search ranking it's not like that in reality we'll need multiple capabilities and the GenAI solution for each of these capabilities could be slightly different so let me clarify that with the example.</p>
+<p class="zh">这个例子很好。当我们构建一个应用，比如把网球买家连接到产品，或者任何功能丰富的应用，它几乎从来不是单一任务——像我提到的商品搜索排序，就不是那样。现实里我们需要多种能力，而每种能力的 GenAI 解决方案可能略有不同。让我用这个例子讲清楚。</p>
+<div class="ts-mark">⏱ 00:28:24,789 → 00:29:07,909</div>
+<p class="en" title="点击显示 / 隐藏中文">so here let's step back and think what needs to be built for this particular scenario. Essentially, we want to replicate a tennis store salesperson with this application. So, if we were to walk into a sports store to buy a new racket or shoes, the salesperson doesn't just, you know, give us a product. They start by understanding our needs. So, first, just by looking at us, they might make some implicit inferences about gender, whether we are left or right-handed and then they might ask some questions like what are we using, what issues do we have and even probably see a short video of the swing.</p>
+<p class="zh">让我们退一步想想，这个场景到底需要构建什么。本质上，我们想用这个应用复制一个网球用品店的销售员。如果我们走进一家运动用品店买新球拍或球鞋，销售员不只是随手递给我们一个产品，他会先理解我们的需求。首先，光看我们一眼，他可能就对性别、我们是左手还是右手做一些隐含推断；然后他可能会问一些问题：你现在用的什么拍子、有什么问题，甚至可能看一下你挥拍的一小段视频。</p>
+<div class="ts-mark">⏱ 00:29:07,909 → 00:29:35,830</div>
+<p class="en" title="点击显示 / 隐藏中文">So this first step is all about eliciting and understanding requirements. So what we need here is a multimodal conversational interaction that allows text, image and video inputs. So here beyond the plain knowledge that we might have like plain world knowledge, we might also need some tennis expertise to understand what the customer is really saying and also ask the right questions to drill down.</p>
+<p class="zh">所以第一步完全是引出并理解需求。这里我们需要的是多模态的对话交互，允许文本、图像和视频输入。这里除了我们可能已有的普通世界知识之外，可能还需要一些网球专业知识，才能听懂客户到底在说什么，并问对问题往下深挖。</p>
+<div class="ts-mark">⏱ 00:29:35,830 → 00:30:06,389</div>
+<p class="en" title="点击显示 / 隐藏中文">Now once we are done with this stage, the salesperson would mentally shortlist a few products and come back to the customer. Right? That is the retrieval stage. So in the digital version, the app needs to do this at a large scale, matching thousands of products to the users's needs. And often there's a vocabulary gap between the user language. The user might say a beginner racket and the product spec might have something else like a graphite frame.</p>
+<p class="zh">这个阶段结束之后，销售员会在脑子里先筛出几个产品，再回到客户面前——对吧？这就是检索阶段。在数字化版本里，应用需要大规模地做这件事：把成千上万的产品与用户的需求匹配起来。而且用户的语言和产品规格之间常常存在词汇落差。用户可能说“入门球拍”，而产品规格可能写的是“石墨拍框”之类，我们需要把这道鸿沟架起来。</p>
+<div class="ts-mark">⏱ 00:30:06,389 → 00:30:42,389</div>
+<p class="en" title="点击显示 / 隐藏中文">and we need to bridge this gap. Now this requires deep domain expertise on which products match which user profile. A salesperson would have built up this expertise over years. But in case of the application, we'll need to leverage historical transactions and customers behavioral data. Say what similar buyers have preferred in the past, right? And the way we do this is represent the customer's needs and the product specs in a shared semantic space and then we do the matching.</p>
+<p class="zh">这需要很深的领域专业知识，来判断哪些产品匹配哪类用户画像。销售员是靠多年积累建立起这种专业能力的。而在应用里，我们就得利用历史交易和客户行为数据，比如类似买家过去偏好什么。做法是把客户需求和产品规格表示在同一个语义空间里，然后做匹配。</p>
+<div class="ts-mark">⏱ 00:30:42,389 → 00:31:13,990</div>
+<p class="en" title="点击显示 / 隐藏中文">Now once we have done this retrieval the user might have questions about the products that we are recommending maybe the top three products we are recommending they might want to know about discounts or their relative lengths or something like that and that requires knowledge intensive generation because we have to be really factual. We have to ground the responses in some real time data like the prices and discounts. So accuracy is paramount at this stage.</p>
+<p class="zh">检索完成之后，用户可能对我们推荐的产品（比如推荐的 top 3）有疑问。他们可能想知道折扣，或者球拍的长度之类的，这就需要知识密集型生成，因为我们得非常讲事实——必须把回答落在价格、折扣这类实时数据上。所以这个阶段准确性至关重要。</p>
+<div class="ts-mark">⏱ 00:31:13,990 → 00:31:59,190</div>
+<p class="en" title="点击显示 / 隐藏中文">Now in addition to answering the customer's questions, we also need to present it properly. So the shopper might want to visualize the racket or in case it's shoes, they might want to try that on. And there we might need some sort of multimodal generation capabilities like say virtual tryon. And it's not just the visual presentation even the tone and language matter. So we might want to use the language that a salespersons would like say that this is an excellent choice or this fits your play style because that really boosts the conversion. And this part is less about the knowledge aspect but more about just creating friendly emotionally intelligent language.</p>
+<p class="zh">除了回答客户的问题，我们还要把它呈现好。购物的人可能想看看球拍的样子，如果是球鞋则可能想试穿，这里可能就需要多模态生成能力，比如虚拟试穿。而且不只是视觉呈现，语气和措辞也很重要。我们可能想用销售员那种说法，比如“这是个非常棒的选择”，或者“这很符合你的打法风格”，因为这真的能提升转化率。</p>
+<div class="ts-mark">⏱ 00:31:59,190 → 00:32:30,711</div>
+<p class="en" title="点击显示 / 隐藏中文">And just to summarize right so the first stage was understanding the requirements again in a multimodal fashion. Then there was retrieval. Then there was knowledge intensive generation and maybe reasoning. And then there was the presentation which again could be multimodal and also involve persuasive language. So these are all the different capabilities and I wanted to call these out separately because the GenAI solution for each of these could be different. Yeah.</p>
+<p class="zh">简单总结：第一阶段是以多模态方式理解需求，然后是检索，然后是知识密集型生成（可能还带推理），然后是呈现——呈现同样可以是多模态的，还可能包含有说服力的语言。这就是各种不同的能力，我想把它们分别点出来，因为每种能力的 GenAI 解决方案可能不一样。</p>
+<div class="ts-mark">⏱ 00:32:30,720 → 00:32:55,029</div>
+<p class="en" title="点击显示 / 隐藏中文">So once we know that these are the buckets then we can drill down and typically what we need to do is break down the application into components or capabilities and then solve for each because the baseline might be different for each and you know the choices that you have in terms of models might be different for each. So you will benefit from having a modular solution.</p>
+<p class="zh">所以一旦知道有这几块，我们就可以往下钻。通常我们要做的是把应用拆成组件或能力，然后逐一解决，因为每块的基线可能不同，你在模型上的选择也可能不同。所以你会从模块化的方案中受益。</p>
+<div class="ts-mark">⏱ 00:32:55,039 → 00:33:48,950</div>
+<p class="en" title="点击显示 / 隐藏中文">Great. So these four big buckets have to be understood by anyone trying to build an LLM based application. which will then mean that you would get better results cuz you're making sure that these four buckets are taken care of. I think it's fascinating really good. I would have to go on to the next question. But before that I should tell you the presentation is a very important aspect as you said because recently two weeks back I burnt about equivalent to $100 in Indian rupees because someone told me that the tennis shoe that I was buying would make me play like Roger Federer. [laughter] So yeah. Yeah. It's a very similar thing. A good app. I mean from their perspective I think that was a good sale. Of course, not necessarily the right thing maybe for the customer but yes that is great.</p>
+<p class="zh">（主持人与嘉宾闲聊）主持人：太好了。任何想构建基于 LLM 应用的人，都必须理解这四大块，确保这四块都被照顾到，才能得到更好的结果。我觉得这很吸引人，非常好。我本来要进入下一个问题了，但在此之前我想说，就像你说的，呈现是非常重要的一环，因为两周前我花了大概相当于 100 美元的印度卢比，就因为有人告诉我，我要买的那双网球鞋能让我打得像费德勒。嘉宾：是啊，是很类似的事。从他们的角度说，我觉得那是一次成功的销售；当然对客户未必是最合适的，但确实很好。</p>
+<h2 id="q8">Q8 · Which model metrics matter up front<span class="zh-inline">问题 8 · 一开始要关注哪些模型指标</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:33:48,950 → 00:34:03,350</div>
+<p class="en" title="点击显示 / 隐藏中文">So I think it would make sense to move on to the next question which is I would like to know what kind of model metrics do I need to be aware of up front to understand if my application is working correctly.</p>
+<p class="zh">那我觉得可以进入下一个问题。我想知道：为了让应用正常工作，我一开始就需要关注哪些模型指标？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q8-a">Solve first, then measure<span class="zh-inline">先定解法，再定度量</span></h3>
+<div class="ts-mark">⏱ 00:34:03,360 → 00:34:11,750</div>
+<p class="en" title="点击显示 / 隐藏中文">Okay. So Priyanka, I was just wondering, would you like me to drill down into the solve for each of these before getting into the model metric?</p>
+<p class="zh">好。Priyanka，我想问一下，你希望我在进入模型指标之前，先把这几类能力各自的解决方案细化讲一下吗？</p>
+<div class="ts-mark">⏱ 00:34:11,760 → 00:35:15,190</div>
+<p class="en" title="点击显示 / 隐藏中文">Yeah. Yeah, that'll be good. Let me do that and then I think when we get to the metrics, it'll be like sort of clear because I just called out the various capabilities or the classes of capabilities. The thing to remember is like I said earlier the solve for each is different and it really depends on what you care about right for your particular application and the factors that you need to consider are how quickly do you need the solution how accurate you need to be how much label data you have whether you have the capacity to build ML models in terms of the team and the compute infra and there are all these other considerations on the application settings like latency and throughput requirements. Is the content directly going to be sent to the users or is it an offline process that where content sensitivity risks are lowered. So these are considerations one needs to factor in.</p>
+<p class="zh">（主持人：好，这样很好）嘉宾：让我先讲这个，等我们讲到指标时会比较清楚，因为我刚点出了各种能力类别。要记住的是，就像我刚说的，每类的解决方案不同，而且真的取决于你这个应用在意什么。需要考虑的因素包括：你需要多快出结果、需要多准确、你有多少标签数据、你是否具备构建 ML 模型的能力（团队与算力基础设施），还有应用层面的其他考量，比如延迟与吞吐要求，内容是否直接发给用户，还是离线流程（离线时内容敏感性的风险更低）。这些都是要纳入考虑的因素。</p>
+<div class="ts-mark">⏱ 00:35:15,190 → 00:35:47,349</div>
+<p class="en" title="点击显示 / 隐藏中文">and based on that you have a different solve for each of these capabilities. And let me go over the four different task buckets I called out right which were there's understanding and then there's retrieval both of which are discriminative and then there is generation. So in generation we have knowledge intensive generation and then there is generation which is based on world knowledge. Now I'm like setting aside the multimodality because the multimodality is an aspect that cuts through all of these four buckets. It's like applicable to all of them.</p>
+<p class="zh">基于这些，每类能力就有不同的解决方案。我把刚才点出的四类任务过一遍：理解和检索，这两类都是判别式的；然后是生成，其中又分基于世界知识的生成和知识密集型生成。这里我先把多模态放到一边，因为多模态是横切这四类的一块，对它们都适用。</p>
+<div class="ts-mark">⏱ 00:35:47,349 → 00:36:50,790</div>
+<p class="en" title="点击显示 / 隐藏中文">So coming to understanding this task is about interpreting unstructured inputs. We are not doing any generation and this includes task like classification, entity recognition, object detection, segmentation and so on. And here the output comes from some well-defined closed set. And in this case, if your accuracy bar is on the lower side, you can quickly get good results by doing some smart prompting of foundation models. So even though it's understanding, you can use a generative model. Say you're doing a text classification, you can use a generative model. If your accuracy bar is not so high, if the accuracy bar is high and you have lots of label data and you are well equipped to train ML models, then it's a good idea to fine-tune encoder models. Though here you're not going to benefit from fine-tuning generative models because that's expensive and you can't repeat it frequently. Encoder model is a right choice and it'll also be efficient.</p>
+<p class="zh">先说理解。这类任务是解释非结构化输入，不做任何生成，包括分类、实体识别、目标检测、分割等。这里输出来自某个定义明确的封闭集合。如果你的准确率要求偏低，可以对基础模型做一些聪明的提示，就能快速得到不错的结果。所以即使是理解任务，你也可以用生成式模型——比如做文本分类——前提是准确率要求不高。如果准确率要求高、又有大量标签数据、并且团队有能力训练 ML 模型，那么微调编码器模型是个好主意。这里你并不会从微调生成式模型上获益，因为那既昂贵又无法频繁重复。编码器模型是正确选择，而且效率更高。</p>
+<div class="ts-mark">⏱ 00:36:50,790 → 00:38:06,630</div>
+<p class="en" title="点击显示 / 隐藏中文">The next category that I mentioned is retrieval. Again, this is a discriminative task. And here we typically have a query and a repository of artifacts like products, images and so on. And usually you have to rank these artifacts based on the match score. Now when the scale is small, it's almost like understanding. But when the scale is large, then you can't use a very simple prompting based solution at all. Because if I have let's say in this case that you mentioned Priyanka with the tennis products if I have say 100,000 tennis products there is no way I can fit in the description of all of those products in the prompt of a generative model. So even when we want to do a prompting based solution, we start with some simple solution like say if you were to use Elasticsearch you'll have term frequency inverse document frequency TF-IDF or BM25 based retrieval. You use that and then find a small set of matches and then you take those and feed that into your generative model and get the top ones. So you essentially rerank them. That would be the first cut.</p>
+<p class="zh">我提到的下一个类别是检索。同样是判别式任务。这里通常有一个查询和一堆物料（产品、图像等）的仓库，我们要按匹配分数对这些物料排序。规模小时，它几乎跟理解差不多；但规模大时，就完全不能用简单的提示方案。比如你提到的网球产品，如果我有 10 万件网球产品，根本不可能把所有这些产品的描述塞进生成式模型的提示里。所以即使我们想用提示方案，也要从简单做法入手：比如用 Elasticsearch 做 TF-IDF 或 BM25 检索，先找出一小批匹配结果，再把这些喂进生成式模型，取出排在最前的那些——本质上就是重排序。在你没有大量标签数据、没有 ML 能力、准确率又不是大问题的时候，这就是第一版方案。</p>
+<div class="ts-mark">⏱ 00:38:06,630 → 00:39:22,069</div>
+<p class="en" title="点击显示 / 隐藏中文">solution when you don't have lot of label data and no ML capacity and accuracy is not such a big deal but for this retrieval problem if accuracy is important and you do have label data then again the best thing to do is to go back to encoder models and really train them and then use that to find the best matching products. Now there's a small subset of cases where generative AI models are useful and that is the cases where we have a cold start situation where we don't have label data for some queries or for some new artifacts that have been added to our repository. For such cases, generative AI model helps. But typically the way we use it is we use them to generate synthetic data offline and then we use that synthetic data along with the other label data to train the encoder models. So again here we have a simple first cut solution and then a complex one. The simple first cut solution uses a weak retrieval and then a generative prompting base layer on top of that. The complex one just trains encoder models and then does matching.</p>
+<p class="zh">但对这个检索问题，如果准确率重要而且你确实有标签数据，那么最好的做法还是回到编码器模型，认真训练它们，再用它们找出最匹配的产品。还有一小部分情况是生成式 AI 模型有用的，就是冷启动场景：某些查询，或者仓库里新加入的物料，缺少标签数据。这类情况下生成式 AI 模型有帮助。但通常我们用法是：用它们离线生成合成数据，然后把这些合成数据和其他标签数据一起，用来训练编码器模型。所以这里同样有简单版和复杂版：简单的第一版用弱检索，上面加一层生成式提示；复杂版则直接训练编码器模型再做匹配。</p>
+<div class="ts-mark">⏱ 00:39:22,079 → 00:40:02,310</div>
+<p class="en" title="点击显示 / 隐藏中文">Yeah. So this was for the first two buckets. Now the third one is generation where we only need world knowledge and tasks like summarization, persuasive copywriting or some simple image edits would fall into this category. Now most foundation models are trained very well. So the simplest and often the most effective thing to do is just smart prompting with these foundation. models. And if we really want to optimize for latency, that is the only case when we want might choose to fine-tune our own custom models.</p>
+<p class="zh">第三类是只需要世界知识的生成，比如摘要、有说服力的文案，或者简单的图像编辑，都属于这一类。大多数基础模型都训练得很好，所以最简单、通常也最有效的做法，就是用这些基础模型做聪明的提示。如果我们真的要优化延迟，那才可能是唯一需要考虑微调自有定制模型的场景。</p>
+<div class="ts-mark">⏱ 00:40:02,310 → 00:40:58,630</div>
+<p class="en" title="点击显示 / 隐藏中文">Now the fourth bucket that I called out was the knowledge intensive generation. And here we need uh deep domain knowledge because we need to ground this in facts and up-to-date information. And for this case the foundation models won't work well because they might hallucinate or they might respond with outdated info. So the first cut solution itself is RAG, or retrieval-augmented generation. So here the system would retrieve some relevant information from a database and then you know feed just that relevant bit of information to the generative model which will generate the final response and again you know as you get more proprietary data you know you can and you have more capacity to fine-tune models one can choose to fine-tune domain specific solution.</p>
+<p class="zh">我点出的第四类是知识密集型生成。这里需要深厚的领域知识，因为我们要把内容落在事实和最新信息上。这种情况下基础模型表现不好，因为它们可能幻觉，或者给出过时信息。所以第一版方案本身就是 RAG，也就是检索增强生成：系统先从数据库里检索出相关信息，然后只把这一小部分相关信息喂给生成式模型，由它生成最终回答。随着你积累更多专有数据、并且有能力做微调，就可以选择微调出领域特定的方案。</p>
+<div class="ts-mark">⏱ 00:40:58,630 → 00:41:56,390</div>
+<p class="en" title="点击显示 / 隐藏中文">So just to summarize for each of these four categories right we do have a simple solution which would involve prompting a generative model but for the special buckets that we called out like retrieval and knowledge intensive generation we need to actually augment that generation with some retrieval and the complex path is of course to fine-tune our custom models which could be encoder based models models for the first two buckets and it would be generative models for the second two ones. So I just wanted to mention this because you know people almost always just rush to generative models but that's not necessarily the right solve most of the time because it will not be accurate. It might not be accurate. It might be more intensive and it like ties back to your question Priyanka when it would not be optimal. Right? So these are like the variations of how we do the solve.</p>
+<p class="zh">简单总结一下这四类：我们都有一个简单方案，就是提示生成式模型；但对于我们点出的特殊类别，比如检索和知识密集型生成，我们需要在生成之外加上检索；复杂路径当然就是微调我们自己的定制模型——前两类用编码器模型，后两类用生成式模型。我之所以提这些，是因为人们几乎总是直接冲向生成式模型，但大多数时候那不是正确的解法，因为它可能不准确、成本更高，这也正好呼应你先前那个问题：什么时候它并非最优。这些就是解法上的差异。</p>
+<div class="ts-mark">⏱ 00:41:56,400 → 00:43:09,910</div>
+<p class="en" title="点击显示 / 隐藏中文">So now should we go on to the metrics that we- Oh yeah definitely so let me come back to the question on metrics right so like I called out so we had to figure out whether it was good or not like LLMs or generative models in general are good or not then the solve depending on the capability and then we have to decide the right model and to do that the first thing you have to do is pick a set of candidate models that you really need to compare and for that you need to very clear on the input and output modalities of the task. So what are we giving to the model and what do we want it to generate like you know is text to text or is this text plus images resulting in an image and so on. Sometimes we might even have some specialized variations like code gene sequence models and we need to make sure that the candidate pool includes models for that specialized variants and also the generalpurpose copilots like charg because these generalpurpose copilots now invoke specialized models under the hood.</p>
+<p class="zh">好，那我们该进入指标了——当然，非常应该。回到指标这个问题。就像我刚说的，我们得先判断这个 LLM 或者生成式模型到底好不好用，然后按能力类型定解法，再决定选哪个模型。要做到这点，第一件事是先挑出一组真正需要比较的候选模型。为此你必须非常清楚任务的输入输出模态：我们给模型什么、要它生成什么，是文本到文本，还是文本加图像生成图像，等等。有时还会有专门变体，比如代码生成、序列模型，我们要确保候选池里包含这些专门变体的模型，也要包含那些通用副驾，因为这些通用副驾如今底层会调用各种专门的模型。</p>
+<div class="ts-mark">⏱ 00:43:09,910 → 00:44:37,430</div>
+<p class="en" title="点击显示 / 隐藏中文">Now once we have this set of candidate models there are two broad sets of considerations. The first set is qualitative factors and you should examine this up front because that will narrow the choices and it's like lower effort in general and then come the quantitative one which we validate through rigorous experiments. So the qualitative ones mostly deal with governance, legal and operational factors and these include deciding whether we want open access models where we can see and fine-tune the parameters or closed ones like GPT where we can only access through an API. So nowadays some of the closed one or the black box models do allow us to fine-tune but that would require like sharing your own data on the cloud and that might not be feasible. So this is an important consideration. Another consideration is whether the usage license fits the need. I mean is sometimes we might just be looking to experiment or do research but if it's a commercial product then we need to be careful about this aspect. We also need to evaluate the liabilities for copyright infringement and whether our particular usage scenario is approved or not like say retraining with the model output because that's not permitted by a lot of models like ChatGPT and Claude.</p>
+<p class="zh">有了这组候选模型之后，有两大类考量。第一类是定性因素，应该提前考察，因为它会缩小选择范围，而且总体成本较低。然后才是通过严格实验验证的定量因素。定性因素主要涉及治理、法律和运营层面，包括：我们要开放权重的模型（可以看到并微调参数），还是像 GPT 那样只能通过 API 访问的闭源模型。如今一些闭源或黑盒模型确实允许微调，但那需要把你的数据上传到云端，这可能不现实，所以这是个重要考量。另一个考量是使用许可是否满足需求：有时我们只是想做实验或研究，但如果是商业产品，这一点就要格外小心。我们还要评估版权侵权的责任风险，以及我们的具体使用场景是否被允许，比如用模型输出继续训练模型——很多模型（比如 ChatGPT 和 Claude）是不允许这样做的。</p>
+<div class="ts-mark">⏱ 00:44:37,430 → 00:45:36,630</div>
+<p class="en" title="点击显示 / 隐藏中文">Now in addition to these constraints, we also need to look at computation cost and throughput limits to see if they fit the application needs because there might be an application latency and there might be an application budget. So these are all like things that we can do up front. Now when it comes to the qualitative a quantitative evaluation you know before we go to doing something specific on our own data it's always a good idea to look at public leaderboards maintained by Hugging Face, Artificial Analysis, HELM and LMArena and so on and look at the relevant benchmark so that we can narrow the candidate list because any experimentation is going to be costly because we like literally paying money for every invocation of these models, right? So, you want to narrow down the list. Now, within the quantitative metrics, the most important ones are the ones that pertain to response quality.</p>
+<p class="zh">除了这些约束，我们还要看算力成本和吞吐上限是否符合应用需要，因为应用可能有延迟要求和预算。这些都是可以提前做的事。至于定量的评估，在我们拿自己的数据做具体实验之前，先看看由 Hugging Face、Artificial Analysis、HELM、LMArena 等维护的公开榜单，看看相关基准，从而缩小候选名单，因为任何实验都很贵——毕竟每次调用这些模型都是真金白银在付钱。所以你要先把名单缩小。</p>
+<div class="ts-mark">⏱ 00:45:36,640 → 00:46:14,550</div>
+<p class="en" title="点击显示 / 隐藏中文">And these vary again based on the tasks or the capabilities that we talked about. In case of understanding or retrieval, we might track precision, recall or ranking metrics. In case of just world knowledge based generation, we might look at fluency, realism of the images or alignment with the instructions. In case of knowledge intensive generation, we would look at the refusal rate, what fraction of questions it's unable to answer. We might also look at factual accuracy, completeness of the response and so on.</p>
+<p class="zh">在定量指标里，最重要的那些都与回答质量有关，而这些又随我们讲过的任务或能力而变化。对于理解或检索，我们可能跟踪精确率、召回率或排序类指标。对于仅基于世界知识的生成，我们可能看流畅度、图像的真实感，或者与指令的一致性。对于知识密集型生成，我们会看拒答率（有多大比例的问题它答不了），还可能会看事实准确性、回答的完整性等等。</p>
+<div class="ts-mark">⏱ 00:46:14,560 → 00:47:21,191</div>
+<p class="en" title="点击显示 / 隐藏中文">Now for heavily regulated domains like healthcare you know legal advice in addition to these generic typical ML metrics we should also look at metrics around out of scope detection. So we should not be answering things which are not within the scope of application. Right? So for that we need to detect it ahead of time. You know whether we are leaking confidential data or PII data that's an important metric. Safety of the content compliance with guidelines. All of these need to be measured quantitatively on data sets and this would ensure that you know the model not only performs well but actually behaves responsibily for our scope and context. Now in addition to the response quality we also need to assess the average latency the average input context length and output response length for our particular use case. And that's important because we need to be able to understand the costbenefit tradeoffs of all the models. that we are evaluating.</p>
+<p class="zh">对医疗、法律咨询这类受到严格监管的领域，除了通用的典型 ML 指标，我们还应关注与“超出范围检测”相关的指标：我们不应该回答不在应用范围内的问题，对吧？为此我们要提前检测出来。还有是否泄露机密数据或 PII 数据，这也是一个重要指标。内容的安全性、对指南的合规性，这些都要在数据集上定量衡量。这样才能确保模型不仅表现好，而且在我们的范围和语境里真正负责任地行事。除了回答质量，我们还要评估特定用例下的平均延迟、平均输入上下文长度和输出长度。这很重要，因为我们要理解所有被评估模型在成本与收益上的取舍。</p>
+<div class="ts-mark">⏱ 00:47:21,191 → 00:48:27,910</div>
+<p class="en" title="点击显示 / 隐藏中文">I just want to step back and say that you know this quantitative evaluation with representative unseen test data sets and well-defined metrics. This is the core pillar of ML modeling. Yeah. Right now I see a lot of folks who skip this step or do it in an ad hoc fashion and it then comes back to bite you later because things won't work in production if you haven't done the proper evaluation and in fact I would say even before we build out a solution. It's always nice to lay down that success criteria in terms of hard metrics actually derived from the business needs and representative data sets that you know mimic the production setting and we need to implement an automated evaluation mechanism. So in the beginning the data sets might be very small the metrics might not be complete that's. all fine but as long as you set this up and you automate it it'll make sure that you will keep doing this evaluation and whenever there's a regression you'll be able to track it.</p>
+<p class="zh">我想强调一下：用有代表性的、未见过的测试集，加上定义明确的指标来做定量评估，这是 ML 建模的核心支柱。现在我看到很多人跳过这一步，或者做得很随意，结果后面就会反噬你——因为没做恰当评估，东西到生产上就是不行。事实上我会说，在我们动手做方案之前，最好就先定下成功的硬指标标准；这些标准应当来自业务需求，并用能模拟生产环境的代表性数据集来度量，同时实现一套自动化的评估机制。一开始数据集可能很小、指标可能不完整，这都没关系；只要搭起来并自动化，就能保证你持续做评估，一旦出现退化你就能追踪到。</p>
+<div class="ts-mark">⏱ 00:48:27,920 → 00:48:57,030</div>
+<p class="en" title="点击显示 / 隐藏中文">So what's happening right now is you know the GenAI models are actually evolving way more rapidly than our application needs. So new models are being released every so often and if we have this evaluation framework set up then as soon as a new model comes in you can easily plug it in compute the metrics and you know swap out the models as required. So that's the right way to do you know this application building.</p>
+<p class="zh">现在的情况是，GenAI 模型的演化速度远远快于我们应用的需求，新模型时不时就发布。如果我们有这套评估框架，那么新模型一出现，你就可以轻松接进来、算指标，然后按需替换模型。这才是构建这类应用的正确方式。</p>
+
+<p class="back-top"><a href="#top">↑ 回到顶部</a></p></section><section id="ch5" class="chapter-block">
+<header class="chapter-head">
+<span class="chap-label">Chapter 5</span>
+<h1>Under the Hood: An LLM Application Is a Team</h1>
+<p class="chap-sub">第 5 章：底层结构——LLM 应用就是一支团队</p>
+</header>
+<div class="note">整理规则同前：移除逐句时间戳，按语义合并段落，英文保留原话（仅修正语音识别口误），每段标注原字幕起止时间。</div>
+<h2 id="q9">Q9 · Components of an LLM application<span class="zh-inline">问题 9 · LLM 应用的典型组件</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:48:57,030 → 00:49:40,549</div>
+<p class="en" title="点击显示 / 隐藏中文">I think that's a very good point that you brought out because if you set the ground success criteria that will help you in also changing models as they keep appearing. Yeah, I think that's a very good rule of thumb I think that we should follow. Now like to move into the LLM application architecture under the hood. The reason I want to talk about it is because we've fairly run out of time talking a lot about the model. I want to briefly ask you to lay down what are the typical components that one sees on LLM based applications mainly looking at the architecture over here and can you also tell me which is the most important part if that's possible-</p>
+<p class="zh">我觉得你提的这点非常好，因为如果你定下了明确的成功标准，那么当模型不断出现时，换模型也会更容易。我觉得这是个很好的经验法则，我们应该遵循。现在我想进入 LLM 应用在底层的架构。原因是我们前面花了很多时间谈模型；我想请你简要说明，在一个基于 LLM 的应用里，通常能看到哪些典型组件，主要从架构角度看。另外如果可能的话，也请告诉我哪一部分最重要。</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q9-a">Planner, orchestrator, memory, LLM, tools<span class="zh-inline">规划者、编排器、记忆、LLM、工具</span></h3>
+<div class="ts-mark">⏱ 00:49:40,549 → 00:50:38,390</div>
+<p class="en" title="点击显示 / 隐藏中文">got it yeah so far we were like talking about metrics and the solution from an ML perspective right but when we really design these systems you need to think about the software architecture of LLM. applications and the thing that's like working for a lot of people when it comes to building real large scale applications is this agentic approach and most of the applications we build typically will not you know be the right fit for one big monolithic model you know because you can't just have one model serving your text and images so it you can't control it as efficiently so when you craft it well. It is a modular agentic system with multiple components and together they take care of planning, execution, memory, reasoning, actions and even reflection and learning over time.</p>
+<p class="zh">好，收到。前面我们讲的是指标和从 ML 视角看的解法，但真正设计这些系统时，你需要考虑 LLM 应用的软件架构。在构建真正大规模的应用时，对很多人有效的做法是走智能体（agentic）路线。我们构建的大多数应用通常并不适合用一个巨大的单体模型，因为你不可能让一个模型同时服务文本和图像，也就无法那么高效地控制它。所以如果设计得好，它应该是一个模块化的智能体系统，由多个组件构成，共同负责规划、执行、记忆、推理、行动，甚至反思与持续学习。</p>
+<div class="ts-mark">⏱ 00:50:38,390 → 00:51:11,670</div>
+<p class="en" title="点击显示 / 隐藏中文">So to understand what's going on, imagine a well-run project team where each component maps to a specific role. So at the top we have the planner or the project head and this is the person who understands the overall requirements and translates those requirements into a structured plan breaking the work down into smaller actionable tasks that the rest of the team can execute. Note that the planner doesn't actually do the work. The planner only defines what needs to be done and in what order.</p>
+<p class="zh">要理解这一切，可以想象一个运转良好的项目团队，每个组件对应一个具体角色。最上面是规划者（planner），相当于项目负责人：他理解整体需求，并把需求转成结构化的计划，把工作拆成团队其他人可以执行的、更小的可执行任务。注意，规划者并不真正干活，他只定义要做什么、按什么顺序做。</p>
+<div class="ts-mark">⏱ 00:51:11,670 → 00:51:49,430</div>
+<p class="en" title="点击显示 / 隐藏中文">Now this is where the orchestrator steps in. So the orchestrator is like the program manager, the one who ensures that the plan actually gets executed by coordinating between the various members of the team or in our case the other components of the system. So this orchestrator is not just a messenger keeps an eye on the progress and if something goes wrong can go back to the planner and you know re-trigger the replanning. So together the planner and orchestrator form the control loop of the system. So the planner designs the road map and the orchestrator ensures that the journey stays on track.</p>
+<p class="zh">这时编排器（orchestrator）登场了。编排器就像项目经理，负责通过协调团队各成员（在我们的情形里就是系统的其他组件）来确保计划真的被执行。它不只是传话，还会盯着进度，一旦出问题就能回到规划者那里重新触发规划。所以规划者和编排器共同构成系统的控制回路：规划者设计路线图，编排器确保旅程不跑偏。</p>
+<div class="ts-mark">⏱ 00:51:49,430 → 00:52:24,150</div>
+<p class="en" title="点击显示 / 隐藏中文">Now supporting these two is memory. Think of this as you know the project archive assistant who's responsible for maintaining the meeting note all the decisions task updates so that the everybody in the team has the right context. Now without memory the system might forget the context or repeat unnecessary work or repeat errors. But with memory the agent can reason pretty coherently across sessions or in case of chat you know across various turns of conversation.</p>
+<p class="zh">支撑这两者的是记忆（memory）。你可以把它想成项目档案助理，负责维护会议纪要、所有决策和任务更新，让团队每个人都能拿到正确的上下文。没有记忆，系统会忘掉上下文、重复不必要的工作或者重复错误；有了记忆，智能体就能跨会话（在聊天场景里是跨多轮对话）保持相当连贯的推理。</p>
+<div class="ts-mark">⏱ 00:52:24,150 → 00:53:02,230</div>
+<p class="en" title="点击显示 / 隐藏中文">Now at the core of all of this planning and orchestration memory we actually have something even more important which is the LLM itself. Think of this as the expert strategist or like the Yoda of the team. This is the systems reasoning and thinking engine and this is the one that interprets the goals, reflects on the past outcomes and it provides intelligent guidance. So this module doesn't actually execute anything but it's the central intelligence that everyone else depends on the for guidance. So this works behind the scene.</p>
+<p class="zh">而在所有这些规划、编排和记忆的中心，其实还有一个更重要的东西，就是 LLM 本身。你可以把它想成专家战略家，或者说团队里的“尤达大师”。它是系统的推理与思考引擎，负责解释目标、反思过去的结果，并提供智能的指引。所以这个模块并不真正执行任何东西，但它是其他所有组件都依赖其指引的中心智能，它在幕后工作。</p>
+<div class="ts-mark">⏱ 00:53:02,230 → 00:53:33,349</div>
+<p class="en" title="点击显示 / 隐藏中文">Now apart from all of these four core components, we also have a tool layer which typically varies from application to application and these are like the specialist members of the team. So the tools could be something like the programmers or the graphic designers, business analysts and they do specific jobs which is assigned to them by the orchestrator. Now in an automated system these tools are APIs or external models or any kind of task specific components.</p>
+<p class="zh">除了这四个核心组件，我们还有一个工具层，它通常因应用而异，相当于团队里的专家成员。工具可能是程序员、平面设计师、业务分析师这类角色，他们完成由编排器分配给他们的具体工作。在自动化系统里，这些工具就是 API、外部模型，或者任何任务特定的组件。</p>
+<div class="ts-mark">⏱ 00:53:33,359 → 00:54:08,230</div>
+<p class="en" title="点击显示 / 隐藏中文">Yeah, there are few special kinds of tools that are worth mentioning. The first one is a retriever tool. Sometimes people refer to it as a knowledge access tool and this is equivalent to a research analyst who goes and fetches information. Right? We already saw that retrieval-augmented generation that's RAG. There is a specialized retriever tool that goes and fetches information from databases or some external repositories and that enables the agent to have access to factual information and you know grounds it.</p>
+<p class="zh">有几类特殊的工具值得一提。第一类是检索工具，有时也叫知识访问工具，它相当于一个跑出去取信息的研究分析师，对吧？我们前面已经看到检索增强生成，也就是 RAG。有一个专门的检索工具去从数据库或外部仓库里取信息，这让智能体能拿到事实性信息，从而有所依据。</p>
+<div class="ts-mark">⏱ 00:54:08,230 → 00:54:55,750</div>
+<p class="en" title="点击显示 / 隐藏中文">The second one which is again very important is a safety or guardrails tools. Sometimes this is actually implemented across different layers as separate tools but essentially it plays a role of a compliance or you know quality assurance officer. Uh it makes sure that the input is within scope and the output is safe and aligned to the policy guidelines. Right? So that is the job of this tool. Now just wanted to call out that you know these tools don't just handle information they can even perform actions like uh a tool could go and fill a form just like a human would do send emails you know control a mouse or in case of embodied systems it can capture images stuff like that.</p>
+<p class="zh">第二个同样很重要，是安全或护栏（guardrails）工具。有时它实际上被实现在不同层级上，作为各自的工具，但它本质上扮演合规官或质量保证官的角色：确保输入在范围内、输出安全且符合政策指南。对吧，这就是这个工具的职责。我还想指出，这些工具不只处理信息，它们还能执行动作，比如像人一样填表、发邮件、控制鼠标，在具身系统里还能采集图像之类。</p>
+<div class="ts-mark">⏱ 00:54:55,750 → 00:55:22,630</div>
+<p class="en" title="点击显示 / 隐藏中文">So putting it all together, the planner decides what needs to happen. The orchestrator manages how it happens. The LLM provides the intelligence. Memory ensures that there is continuity of the context and the tools do all the specialized work. And you know this process is also iterative. It's not like a linear flow. And you know planning, execution, reflection, learning, all of this happens in loops.</p>
+<p class="zh">所以合起来看：规划者决定需要发生什么，编排器管理它怎么发生，LLM 提供智能，记忆保证上下文的连续性，工具完成所有专业化的工作。而且这个过程是迭代的，不是线性流程：规划、执行、反思、学习，全都在循环中发生。</p>
+<div class="ts-mark">⏱ 00:55:22,640 → 00:56:10,309</div>
+<p class="en" title="点击显示 / 隐藏中文">Mhm. And there was this question that you had Priyanka on which is the most important would say the planner orchestrator combination is really the control loop and then of course the LLM itself because that is really the intelligence that powers it all right and the tools give you the specific things that you require. So in our tennis case that we discussed earlier, you would have a specialist tool to give uhme level recommendations that would be implemented in this tools, right? Absolutely. So you might have a retrieval tool, you might have a specialized virtual tryon tool which is the one that sold you Roger Federer shoes. So you might have some things like that that are invoked by the orchestrator depending on the need.</p>
+<p class="zh">之前你问过哪一部分最重要：我会说是规划者与编排器的组合，它才是真正的控制回路；然后当然是 LLM 本身，因为它是驱动一切的智能；工具则提供你所需要的具体能力。回到我们前面讨论的网球例子，你会有一个专门工具来给出球拍等级推荐，它就实现在这些工具里，对吧？完全正确。所以你可能有检索工具，也可能有一个专门的虚拟试穿工具——就是那个把“费德勒同款鞋”卖给你的工具。这类东西会根据需要被编排器调用。</p>
+<h2 id="q10">Q10 · Monolith, RAG and agentic AI<span class="zh-inline">问题 10 · 单体、RAG 与智能体架构</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:56:10,309 → 00:56:54,470</div>
+<p class="en" title="点击显示 / 隐藏中文">I think this has been great because I think we've got a good overview of the architecture. The question I wanted to ask logically next would be when you work with an LLM based app as um developers or software engineers outside sometimes we interact with one monolith it's a black box. You just send a prompt and you get back return. And then sometimes as you say you add a RAG and then sometimes there's this agentic AI architecture where there's a master agent and a lot of I know slave agents if which do the job. Could you talk a little bit about that? How does that fit into the architecture you just now talked about?</p>
+<p class="zh">我觉得这段很好，我们对架构有了不错的概览。接下来顺理成章想问的是：当我们作为外部开发者或软件工程师使用基于 LLM 的应用时，有时我们面对的只是一个单体，一个黑盒——你发一个提示，然后拿回结果。有时如你所说，会加一个 RAG；有时则是这种智能体架构，有一个主智能体（master agent）和很多所谓的从属智能体（slave agents）来干活。能谈谈这个吗？它如何嵌进你刚才讲的架构里？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q10-a">RAG is a resized team, not a different species<span class="zh-inline">RAG 是缩小版的团队，不是另一类物种</span></h3>
+<div class="ts-mark">⏱ 00:56:54,480 → 00:57:28,549</div>
+<p class="en" title="点击显示 / 隐藏中文">Right. Right. And I'm glad you asked this because you know I don't want folks to think that RAG architecture is something different from any of these right from the agentic one that we just talked about. So what's happening here is if you look at a monolithic model it is a team with one. player. That one player is doing everything right is doing the planning orchestration the LLM response. and there's no need for tools. So that's what's happening in case of a monolithic model.</p>
+<p class="zh">好，好。我很高兴你问这个问题，因为我不希望人们以为 RAG 架构和我们刚谈的智能体架构是两回事。这里发生的情况是：如果你看一个单体模型，它就像一支只有一名球员的球队。这一名球员什么都做：规划、编排、LLM 的回复，而且不需要工具。单体模型就是这样。</p>
+<div class="ts-mark">⏱ 00:57:28,549 → 00:58:19,109</div>
+<p class="en" title="点击显示 / 隐藏中文">In case of RAG, you just have a very lean team with essentially three players. So because there is a single flow, there is no need for a plan or a planner. So we don't need a planner there. And what we have there is one tool which is a retriever which is going and fetching the relevant information we have an extremely simplified orchestrator which is just a messenger boy taking the retrieved information to the. LLM which is generating the response. So it is kind of like a simplified version of this architecture which might make sense for some applications. I mean if the application is simple enough that every invocation only requires a retrieval operation followed by generation all you need is simple RAG system.</p>
+<p class="zh">而在 RAG 里，你有的是一支非常精简的团队，本质上只有三个角色。因为只有一条单一流程，所以不需要计划或规划者，因此我们不需要规划者。这里我们有一样工具，就是检索器，它去取相关信息；我们有一个极度简化的编排器，它就是个传信的小弟，把检索到的信息交给生成回答的 LLM。所以它算是这套架构的一个简化版本，对某些应用来说是合理的。</p>
+<div class="ts-mark">⏱ 00:58:19,109 → 00:58:57,109</div>
+<p class="en" title="点击显示 / 隐藏中文">But if you need something uh more complex where depending on the user input or depending on you know the nature of the application we need to make a dynamic plan then you need a planner and if you need a lot of different tools like sometimes you want to answer a knowledge intensive. question sometimes you want to solve a math problem sometimes you want to generate an image then you would need a whole variety of tools and all of this additional coordination effort does answer the query you had. I think it does. Yeah. So, thank you for that.</p>
+<p class="zh">也就是说，如果应用足够简单，每次调用都只需要一次检索加一次生成，那你只需要一个简单的 RAG 系统。但如果你需要更复杂的东西——需要根据用户输入或应用的性质做动态规划——那你就需要规划者。如果你需要很多不同的工具，比如有时要回答知识密集型问题、有时要解数学题、有时要生成图像，那你就需要一整组不同的工具。而这些额外的协调工作，正好回答了你刚才的问题。</p>
+
+<p class="back-top"><a href="#top">↑ 回到顶部</a></p></section><section id="ch6" class="chapter-block">
+<header class="chapter-head">
+<span class="chap-label">Chapter 6</span>
+<h1>Validation Layers and the Art of Prompting</h1>
+<p class="chap-sub">第 6 章：验证的几层防线与提示词的艺术</p>
+</header>
+<div class="note">整理规则同前：移除逐句时间戳，按语义合并段落，英文保留原话（仅修正语音识别口误），每段标注原字幕起止时间。</div>
+<h2 id="q11">Q11 · How important is validation?<span class="zh-inline">问题 11 · 验证有多重要</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:58:57,109 → 00:59:26,309</div>
+<p class="en" title="点击显示 / 隐藏中文">And I also wanted to ask about validation because often times we would like the LLM system to behave properly and avoid offensive responses, copyright infringement, making things up. So, how important is validation in this architecture? Is that something that is going to be carried out by one of these specialist tools or do we need to do something about that outside of the LLM based application?</p>
+<p class="zh">我还想问关于验证的问题。我们常常希望 LLM 系统行为得当，避免冒犯性回答、版权侵权、编造内容。那么验证在这套架构里有多重要？这件事是由那些专门工具之一来执行，还是我们需要在基于 LLM 的应用之外另做处理？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q11-a">Input → prompting → output → human in the loop<span class="zh-inline">输入 → 提示 → 输出 → 人工介入</span></h3>
+<div class="ts-mark">⏱ 00:59:26,309 → 01:00:42,789</div>
+<p class="en" title="点击显示 / 隐藏中文">right and validation is definitely very very important because these GenAI systems are stochastic and unpredictable so we really need a multi-layered defense and like I called out there would be some of these safety tools right safety or compliance tool and these are actually spread across different layers. So first you start with input validation right so this layer ensures that the user query or the context stays within the scope of the system. So if it was you know an app for recommending tennis products it should not be doing any. medical diagnosis even if somebody were to ask a question that's not its job. So the input layer needs to flag anything that is out of scope, unsafe, malicious upfront and typically we use a mix of deterministic filters like whitelisted phrases, blacklisted phrases, regex patterns and so on and also some lightweight ML models lightweight because we don't want to add to the latency of generation and also because they are more accurate at like flagging anything that is unsafe and these checks have to be fast right so that's the reason we do this.</p>
+<p class="zh">验证确实非常非常重要，因为这些生成式系统是随机、不可预测的，所以我们真的需要多层防御。就像我提到的，这里会有一些安全或合规工具，而且它们实际上分布在不同层级上。首先从输入验证开始：这一层确保用户查询或上下文留在系统范围内。如果这是个推荐网球产品的应用，那它就不该做任何医学诊断，即使有人问了不属于它职责的问题。所以输入层需要提前标记出任何超出范围、不安全、恶意的请求。通常我们会混合使用确定性过滤（比如白名单短语、黑名单短语、正则表达式等）和一些轻量 ML 模型——之所以轻量，是因为我们不想增加生成的延迟，也因为它们在标记不安全内容上更准确。这些检查必须很快，这就是原因。</p>
+<div class="ts-mark">⏱ 01:00:42,789 → 01:01:26,230</div>
+<p class="en" title="点击显示 / 隐藏中文">and apart from the input layer we also have some safeguards in the prompting layer so you can do that by giving instructions to the planner or the LLM core itself and not just give instructions we might also require require it to sort of give feedback in the form of its own confidence. Apart from the main response, it can also give an output field which conveys how confident it is in this response which can be a signal to the orchestrator and the orchestrator can use that to decide if there's something else that needs to be done maybe another round of verification or just blocking the response.</p>
+<p class="zh">除了输入层，我们在提示层也有一些防护措施，可以通过给规划者或 LLM 核心下指令来做。而且不只是下指令，我们可能还要求它以“自我置信度”的形式给出反馈：除了主要回答，它还能输出一个字段来表达自己对这个回答有多大把握，这可以成为编排器的一个信号，编排器据此判断是否需要做别的事情，比如再跑一轮验证，或者干脆拦截这个回答。</p>
+<div class="ts-mark">⏱ 01:01:26,230 → 01:02:33,430</div>
+<p class="en" title="点击显示 / 隐藏中文">Now the next layer that comes into play is the output validation. So in the output validation layer again we have similar to the input validation we have a deterministic sub layer as well as a modeling based one. The deterministic one will have blacklisted phrases and so on. And the ML model layer could check for like things like bias, toxicity, factual accuracy, whether it's really entailed and grounded in evidence and so on. Now in addition to these input validation, prompting and output validation layers often we also have a human in the loop mechanisms like allowing the users to report problems with the output and also a continual audit mechanism where you know regardless of what's going on there is a sample being directed to human auditors to review right and typically the nowadays the audit systems and workflows are also being semi-automated by having LLMs assist the human auditors.</p>
+<p class="zh">接下来起作用的是输出验证。在输出验证层，同样有确定性的一层和基于模型的一层。确定性的那层会有黑名单短语等等；ML 模型那一层可以检查偏见、毒性、事实准确性、回答是否真的被证据蕴含和有依据，等等。除了输入验证、提示和输出验证这几层，我们通常还会有人工介入（human in the loop）机制，比如允许用户上报回答的问题；还有持续审计机制——不管发生什么，都会有一定比例的样本被送到人工审计员那里复核。而且如今审计系统和工作流也在被半自动化，由 LLM 辅助人工审计员。</p>
+<div class="ts-mark">⏱ 01:02:33,430 → 01:03:20,789</div>
+<p class="en" title="点击显示 / 隐藏中文">So just to recap, you have all of these different layers, right? The input validation, prompting, output validation, and post response human in the loop systems. Maybe there's a tiny thing I want to mention that in case people are wondering, do we still need deterministic layers in this validation we do need it because those are the fastest ones to modify just in case something breaks right. The quickest fix that you can do is go and you know add a regex pattern or like some blacklisted phrases and that will stop it from going viral and causing a lot of damage and before we can you know retrain the models. So do a lot of the validations also outside before you send it to the model.</p>
+<p class="zh">简单回顾一下，你有这样几层：输入验证、提示层、输出验证，以及回答之后的人工介入系统。也许还有一个小点我想提一下，万一有人好奇：在这样的验证里我们还需要确定性的一层吗？需要，因为一旦出问题，它们是最快能被修改的。你能做的最快的修复，就是加一条正则或几条黑名单短语，这能在我们重新训练模型之前，阻止它病毒式传播并造成很大损害。所以要在把请求发给模型之前，也在外部做很多验证。</p>
+<h2 id="q12">Q12 · Prompting: techniques and tips<span class="zh-inline">问题 12 · 提示词技巧与建议</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 01:03:20,799 → 01:04:00,230</div>
+<p class="en" title="点击显示 / 隐藏中文">Yes, definitely. The next question to kind of wrap up this architecture section is to do with prompting. All of us have read about different prompting techniques like zero-shot prompting, few-shot, chain of thought, prompt chaining, chain of verification including reading some tips about how we should keep the prompts designed in such a way that the most important part of the prompts are either in the beginning of the prompt or the end of the prompt. What is your take on this whole prompting and is there something that we can do? Any tips that you can give us as listeners writing prompts?</p>
+<p class="zh">是，当然。接下来这个问题可以说是给架构部分收尾，跟提示词有关。我们都读过各种提示词技巧，比如零样本提示、少样本、思维链、提示链、验证链，也读过一些建议：设计提示词时，要让最重要的部分放在开头或结尾。你对这一整套提示词实践怎么看？有什么我们可以做的？对正在写提示词的听众，你有什么建议？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q12-a">A prompt is an instruction to a human; newer models rewrite the rest<span class="zh-inline">提示词就是给人的指令；新模型会替你改写</span></h3>
+<div class="ts-mark">⏱ 01:04:00,240 → 01:04:55,349</div>
+<p class="en" title="点击显示 / 隐藏中文">Right. Right. Yeah. You know the point that you mentioned on the placement is like really valid, right? There is a lot of research on positional placement and so on. And the key thing to remember is when we are trying to prompt, it's almost like you're giving instructions to a human, right? So it's important to make sure that the prompt is clear, well-structured and you know the more context and precision we give, the better the prompt performs, right? And typically a good prompt will have elements like you know the context so that it can extrapolate if it needs to clear input output formats instructions which break down the task into simpler steps input data and examples. So these used to be the elements of a good prompt.</p>
+<p class="zh">对，对。你提到位置这一点确实很站得住脚，这里确实有大量关于位置排布的研究。要记住的关键是：我们写提示词时，几乎就像在给人下指令。所以重要的是保证提示清晰、结构良好，而且我们给的上下文和精度越多，提示表现就越好。通常一个好的提示会包含这些元素：上下文，以便它能推断；清晰的输入输出格式；把任务拆解成更简单步骤的指令；输入数据和示例。这些过去是一个好提示的要素。</p>
+<div class="ts-mark">⏱ 01:04:55,349 → 01:05:25,430</div>
+<p class="en" title="点击显示 / 隐藏中文">Now what has happened uh lately is that the models have gotten so good that we don't need to do all the hard work like it is trying to figure out so it internally there are mechanisms to take even not so great prompts and rewrite them before the model actually works on it. So that's happening with the current generation of models. So you know the onus on us has become a little like lower than before.</p>
+<p class="zh">而最近发生的变化是，模型已经变得非常好，以至于我们不必做所有那些辛苦活——它内部有机制，甚至能把不那么好的提示改写成好的提示，然后再真正执行。现在这一代模型就是这样。所以落在我们身上的负担比以前轻了一些。</p>
+<div class="ts-mark">⏱ 01:05:25,430 → 01:06:07,510</div>
+<p class="en" title="点击显示 / 隐藏中文">You mentioned a bunch of these different techniques for prompting. So if you think about it prompting really is like our language to talk to LLMs. So it's essentially programming through natural language. And most of what you called out they can just briefly go over those prompting techniques like zero-shot prompting is just a direct instruction. Few short prompting is one where you give some examples. It's also called in context learning. So this is a case where we show a few examples and say you know this is how I would like you to do the job. And for more complex reasoning we use techniques like chain of thought prompting.</p>
+<p class="zh">你提到了一堆不同的提示技巧。你想想，提示词其实就是我们和 LLM 说话的语言，本质上是通过自然语言编程。你点到的那些，我可以简要过一遍：零样本提示就是一个直接指令；少样本提示是给出一些示例，也叫上下文学习，也就是我们展示几个例子说“这就是我希望你做事的方式”。</p>
+<div class="ts-mark">⏱ 01:06:07,510 → 01:06:30,950</div>
+<p class="en" title="点击显示 / 隐藏中文">and where we tell the model to think step by step and we provide examples. So this is similar to how one might do math problems we would do step by step and that reduces chance of error. Now apart from that there are lot of other variants like self-consistency, tree of thought, graph of thought and here the model explores multiple reasoning paths and it compares and picks the best one.</p>
+<p class="zh">对于更复杂的推理，我们用思维链（chain of thought）这类技巧，告诉模型一步一步思考，并给出示例。这有点像人做数学题那样一步步来，能降低出错的概率。</p>
+<div class="ts-mark">⏱ 01:06:30,950 → 01:07:02,309</div>
+<p class="en" title="点击显示 / 隐藏中文">Chain of verification is another useful one where the prompt instructs the model to generate an answer and then double-checks and critiques it. And when the tasks are you know a little bit more complex we often end up hitting context window limits. So in those cases we actually break it down into multiple parts and use something called prompt chaining. So essentially the output of one of the earlier prompts will be fed as the input to one of the later prompts.</p>
+<p class="zh">除此之外还有很多变体，比如自洽性（self-consistency）、思维树（tree of thought）、思维图（graph of thought），模型会探索多条推理路径，然后比较并挑出最好的那条。验证链（chain of verification）也很有用：提示词让模型先生成一个答案，然后再自己复核并批评它。</p>
+<div class="ts-mark">⏱ 01:07:02,309 → 01:07:46,150</div>
+<p class="en" title="点击显示 / 隐藏中文">So if you think of all of these techniques whether it is chain of thought, chain of verification, prompt chaining or prompt decomposition, these are all very intuitive because that is how we typically solve problems as humans. Now what I mentioned earlier, the earlier generation of these models, we really had to be very careful in terms of how we communicate with these models mean how we prompt them. But now it's become much more easy and the primary reason like called out a little while back is that you know a lot of these techniques have been incorporated into these models and the focus actually has shifted towards automated prompt optimization.</p>
+<p class="zh">当任务稍复杂一些时，我们常常会撞上上下文窗口的限制。这种情况下，我们就把任务拆成多个部分，用所谓的提示链（prompt chaining）：前面某个提示的输出，作为后面某个提示的输入。你想想这些技巧——不管是思维链、验证链、提示链还是提示分解——都很直观，因为这本来就是人解决问题的方式。</p>
+<div class="ts-mark">⏱ 01:07:46,150 → 01:08:31,990</div>
+<p class="en" title="点击显示 / 隐藏中文">So automated prompt optimization essentially refers to methods that do away with the manual tweaking of prompts. See in earlier days people used to train models you know with labeled examples. So we would have like let's take a simple classification model. We would give a labeled examples and then the model would look at the examples and learn the parameters. Now what's happening with this foundation models is that they've kind of become like a black box to us and the only thing that we can tweak is the prompt. So prompt has essentially become our parameter and what folks have figured out is a way to automatically tweak the prompts based on a set of input and output examples.</p>
+<p class="zh">而我前面提到的：在更早一代的模型上，我们真的得非常小心怎么和模型沟通、怎么提示它。现在则容易得多，主要原因就像我刚才说的，很多这类技巧已经被内化进模型里了。而且焦点实际上已经转移到自动提示优化（automated prompt optimization）上。</p>
+<div class="ts-mark">⏱ 01:08:31,990 → 01:09:09,829</div>
+<p class="en" title="点击显示 / 隐藏中文">and you know some of you might know about gradient descent right. So gradient descent is a learning algorithm where we you know take the old parameters we look at the loss function on our label data and based on that we update the parameters to give a new set. So similar to that we now have techniques which are based on text gradients where we look at the old prompt. We look at the you know loss or some metric on a given set of labeled examples and then we update this prompt just said all of this is happening in the language space and then we get a new prompt.</p>
+<p class="zh">自动提示优化指的是那些免去人工反复调提示词的方法。早些年人们用带标签的示例训练模型：比如一个简单的分类模型，我们给带标签的样本，模型看这些样本然后学出参数。而现在在基础模型上，它们对我们有点像黑盒，我们唯一能调的就是提示词。所以提示词本质上成了我们的参数。于是人们找到了一种办法，基于一组输入输出示例来自动调整提示词。你们有些人可能知道梯度下降：它是一种学习算法，我们拿旧参数、在标注数据上看损失函数，然后据此更新参数，得到一组新参数。类似地，现在有了基于“文本梯度”的技术：我们看旧提示词，在某组带标签的示例上看损失或某个指标，然后在语言空间里更新这个提示词，得到一个新的提示词。</p>
+<div class="ts-mark">⏱ 01:09:09,829 → 01:09:51,590</div>
+<p class="en" title="点击显示 / 隐藏中文">Now there are a bunch of tools out there. I particularly want to call out this framework called DSPy and there's a nice software not just like a package but also a community around this. So DSPy stands for declarative self-improving language programs and here you can declare how you want your system to be and it's not just a one model but it could be a fairly complex agentic system. I mean it could be even be a simple one but it could also be a complex one. You can just declare the architecture of your system and then it automatically writes the low-level prompts and also optimizes them once you give it a bunch of label data.</p>
+<p class="zh">市面上有一堆工具，我特别想提一下 DSPy 这个框架。它不只是一个包，背后还有一个社区。DSPy 代表“声明式自我改进语言程序”（declarative self-improving language programs）。在这里你可以声明系统应该是什么样子——它可能不只是一个模型，也可能是一个相当复杂的智能体系统，也可以是简单的。你只需声明系统架构，它就会自动写出底层的提示词，并且在你给它一批标签数据后自动优化这些提示词。</p>
+<div class="ts-mark">⏱ 01:09:51,590 → 01:10:14,709</div>
+<p class="en" title="点击显示 / 隐藏中文">There's actually a lot of research going on in this space but maybe we can get to it later if we have time. Yeah. Yeah. Probably have another show but I will add the link to the GitHub repo which is github.com/stanfordnlp/dspy. I think it's a great tool and you know personally I've seen great results so worth exploring.</p>
+<p class="zh">这个方向其实有很多研究正在进行，如果有时间我们以后可以再聊。可能得另做一期节目，但我会把 GitHub 仓库链接放到节目笔记里，就是 github.com/stanfordnlp/dspy。我觉得这是个很棒的工具，个人也见过很好的效果，值得探索。</p>
+
+<p class="back-top"><a href="#top">↑ 回到顶部</a></p></section><section id="ch7" class="chapter-block">
+<header class="chapter-head">
+<span class="chap-label">Chapter 7</span>
+<h1>Multi-Sensory Models, and How to Keep Up</h1>
+<p class="chap-sub">第 7 章：多感官模型，以及如何跟上节奏</p>
+</header>
+<div class="note">整理规则同前：移除逐句时间戳，按语义合并段落，英文保留原话（仅修正语音识别口误），每段标注原字幕起止时间。</div>
+<h2 id="q13">Q13 · Multi-sensory models: beyond sight and sound<span class="zh-inline">问题 13 · 多感官模型：视觉与听觉之外</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 01:10:14,709 → 01:10:39,270</div>
+<p class="en" title="点击显示 / 隐藏中文">We'll now move on to the last portion of the podcast. Well I want to ask something about open challenges in the research area. I have read that in the future we would have multi-sensory models. Currently we have our voice assisted apps like Alexa but can you talk about any innovations that happen for the other sensory modes like smell or taste?</p>
+<p class="zh">现在进入播客的最后一部分。我想问一些关于研究领域开放挑战的问题。我读到过，未来我们会有多感官模型。目前我们有 Alexa 这类语音助手应用。能不能谈谈在嗅觉、味觉等其他感官模态上出现了哪些创新？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q13-a">From six-modality embeddings to electronic noses<span class="zh-inline">从六模态嵌入到电子鼻</span></h3>
+<div class="ts-mark">⏱ 01:10:39,270 → 01:11:23,669</div>
+<p class="en" title="点击显示 / 隐藏中文">Yeah, you're right that we already have so many of these models that handle audio and visual inputs, but there is uh definitely a lot of fascinating progress happening in the space of multi-sensory models and these integrate more of our human senses and I would say even go beyond them. Meta's ImageBind is a prime example. Here they have a unified representation across six different data modalities. So that would be text, images and video, audio, touch and force, 3D depth and even infrared thermal signals and these are particularly useful for robotics and embodied AI systems.</p>
+<p class="zh">你说得对，我们已经有很多处理音频和视觉输入的模型，但在多感官模型这个领域确实有非常多令人着迷的进展。这些模型整合了更多人类感官，我甚至会说它们超越了人类感官。Meta 的 ImageBind 就是一个典型例子。它有一个跨六种数据模态的统一表示：文本与图像视频、音频、触觉与力、3D 深度，甚至红外热信号。这些对机器人和具身智能系统特别有用。</p>
+<div class="ts-mark">⏱ 01:11:23,669 → 01:11:54,390</div>
+<p class="en" title="点击显示 / 隐藏中文">There are also breakthroughs in artificial smell. So researchers call these electronic noses and these systems use chemical sensors to detect organic compounds in the air and they can pick up a lot of things that would be completely obvious for us right from detecting gas leaks, monitoring air quality to analyzing human breath for signs of disease. So there's a lot that can be done and these are quite powerful.</p>
+<p class="zh">人工嗅觉也有突破。研究者称之为“电子鼻”，这些系统用化学传感器检测空气中的有机化合物，它们能捕捉到很多对我们来说完全无从察觉的东西——从检测燃气泄漏、监测空气质量，到分析人的呼气以寻找疾病迹象。这里能做的东西很多，而且相当强大。</p>
+<div class="ts-mark">⏱ 01:11:54,390 → 01:12:25,590</div>
+<p class="en" title="点击显示 / 隐藏中文">I want to also mention something interesting. There is this notion of internet of senses. You know iOS but a different iOS. And here the idea is that the AI model can serve as a cognitive hub or an artificial brain that can connect and interpret all of these sensory inputs visual audio olfactory haptic and so on and build a deep contextual understanding of the physical world.</p>
+<p class="zh">我还想提一个有意思的概念：感官互联网（internet of senses）。它也叫 iOS，但是另一个 iOS。这里的想法是，AI 模型可以充当一个认知枢纽或“人工大脑”，把视觉、音频、嗅觉、触觉等所有这些感官输入连接并解释起来，从而对物理世界建立深度的情境理解。</p>
+<div class="ts-mark">⏱ 01:12:25,590 → 01:13:06,310</div>
+<p class="en" title="点击显示 / 隐藏中文">For instance, if you think of what we understand as an apple, it is, you know, the visual input, how it looks, how it smells, the touch, all of that contribute to it. And what people are trying to do is, you know, capture these signals through various sensors and reconstruct that conceptualization. Now, that is the understanding part. Now the next step is to go beyond understanding and recreate an artificial apple or the sensation of an apple right for somebody else and that's likely to lead to really rich immersive multi-sensory experiences.</p>
+<p class="zh">举例来说，我们理解的“苹果”是什么？是它的视觉输入、它长什么样、它闻起来怎样、摸起来怎样，这些都构成这个概念。人们正在做的，是通过各种传感器捕捉这些信号，并重建这种概念化。这是理解的部分。下一步则是超越理解，为别人重建一个“人工苹果”，或者说苹果的感官体验。这很可能带来非常丰富的沉浸式多感官体验。</p>
+<div class="ts-mark">⏱ 01:13:06,310 → 01:13:56,390</div>
+<p class="en" title="点击显示 / 隐藏中文">Now, one other thing to remember here is that as these AI systems begin to integrate sensors which will capture signals across the sound and electromagnetic spectrum beyond the visible audible range, right? It will gain the ability to sense things that we can't like, you know, things that are invisible, inaudible to us, things we might not be able to smell or taste. And that opens up extraordinary possibilities which is to some extent scary because they will be able to perceive the world at a level much beyond our own capacities. Pretty scary. And I think that's something that we all have to watch out for of what the world brings to us with all this innovation.</p>
+<p class="zh">还有一点要记住：当这些 AI 系统开始接入传感器，去捕捉可见与可听范围之外的声音和电磁频谱信号时，它就获得了感知我们感知不到的东西的能力——那些对我们不可见、不可听、我们也闻不到尝不到的东西。这会打开非凡的可能性，某种程度上也令人害怕，因为它们将能以远超我们自身能力的水平感知这个世界。确实挺吓人。而我觉得这是我们都必须留意的：这一切创新会把世界带向何方。</p>
+<h2 id="q14">Q14 · Keeping up with the pace of innovation<span class="zh-inline">问题 14 · 如何跟上创新节奏</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 01:13:56,390 → 01:14:09,350</div>
+<p class="en" title="点击显示 / 隐藏中文">I want to end the show by asking you a question. Every day there seems to be a new innovation, a newer way of doing things. So how to keep up with this fast pace of innovation?</p>
+<p class="zh">我想以一个问题来结束这期节目。每天似乎都有新的创新、更新的做事方式。那要怎么跟上这种飞快的创新节奏？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q14-a">Make peace with never being on top of everything<span class="zh-inline">接受“不可能全都跟上”</span></h3>
+<div class="ts-mark">⏱ 01:14:09,360 → 01:14:36,470</div>
+<p class="en" title="点击显示 / 隐藏中文">Oh yeah, that's so pertinent and honestly it is difficult for all of us and you know. I do find the pace of innovation very dizzying because there's just so much happening with new tools, new models, new papers. It literally feels like you are at the receiving end of a fire hose. So I have my coping mechanisms and I'm sure everybody does. So I could definitely share these.</p>
+<p class="zh">是啊，这个问题非常切中要害，说实话这对我们所有人都很难。我自己确实觉得创新的节奏让人头晕目眩，因为有太多新东西在发生：新工具、新模型、新论文。感觉就像你站在一根消防水管的出水口前。所以我有自己的应对办法，我相信每个人都有。</p>
+<div class="ts-mark">⏱ 01:14:36,470 → 01:15:20,870</div>
+<p class="en" title="点击显示 / 隐藏中文">First thing I feel is we need to make peace with the fact that the old education paradigm where we study for a few years you know school and college and then coast through the rest of our career. So that one is gone. So we definitely have to be lifelong learners and at the same time we also need to accept that we cannot stay on top of everything and you know because the and the other thing is it might not be important to do that the halflife of knowledge has become so short that there actually is no point learning a lot of things that we are not going to use right away because it's anyway going to change.</p>
+<p class="zh">第一点我觉得是，我们要接受一个事实：那种“读几年书（中学、大学），然后靠它滑完整个职业生涯”的旧教育范式已经过去了。所以我们必须成为终身学习者。同时我们也要接受，我们不可能在所有事情上都保持最前沿；而且这也许并不重要——知识的半衰期变得太短了，那些我们不会马上用到的东西，其实没太大必要去学，因为它反正会变。所以现在更要紧的，是搞清楚如何学习、如何适应。</p>
+<div class="ts-mark">⏱ 01:15:20,870 → 01:15:58,149</div>
+<p class="en" title="点击显示 / 隐藏中文">So what seems to matter a lot more now is figuring out how to learn and adapt. And if you just look online, there's a lot of noise and very little good signal. And so it's important for us to focus on number one, what do we really want to acquire in terms of knowledge, right? So it helps to curate some trustworthy sources could be newsletters could be people authoritative people that you follow or some forums that you participate in. So curation of sources is important.</p>
+<p class="zh">如果你只是上网随便看，噪音很多而好的信号很少。所以重要的是：第一，我们真正想获得的是什么知识？因此，筛选出一些可信的来源是有帮助的，可以是邮件简报、你关注的权威人物，或者你参与的论坛。来源的筛选很重要。</p>
+<div class="ts-mark">⏱ 01:15:58,149 → 01:16:31,830</div>
+<p class="en" title="点击显示 / 隐藏中文">The second one is having a mechanism to sample what's going on and this could be you know a periodic activity. In my case, just a few minutes a day, I just look through TLDR and some LinkedIn posts and that gives me a sense of what new things are coming up. And even if I don't have the bandwidth to really deep dive there, I just kind of like bookmark it for later and maybe once a week I go back to look at some of the interesting things.</p>
+<p class="zh">第二是有一个机制去抽样了解正在发生什么，这可以是一项周期性活动。我的做法是每天花几分钟翻翻 TLDR 和一些 LinkedIn 帖子，这能让我对新东西有个感觉。即使我没有精力去深挖，我也会先收藏起来，也许每周回去看一些有意思的东西。</p>
+<div class="ts-mark">⏱ 01:16:31,830 → 01:16:58,710</div>
+<p class="en" title="点击显示 / 隐藏中文">Now apart from this I do deep dive into topics that I'm really curious about or I'm going to work on soon. And one more thing that's important is there's a lot out there that's not being peer reviewed. So we really have to be critical in how we assess the information that's coming to us. You know there might be great ideas there might be also flawed ideas and it's important us to for us to have our thinking caps on in terms. of tooling.</p>
+<p class="zh">除此之外，我会对我真正好奇、或马上就要做的工作主题做深挖。还有一点很重要：外面有很多东西并没有经过同行评审，所以我们在评估收到的信息时必须非常批判性地看待。里面可能有很好的想法，也可能有有缺陷的想法，我们必须保持思考的状态。</p>
+<div class="ts-mark">⏱ 01:16:58,719 → 01:17:15,590</div>
+<p class="en" title="点击显示 / 隐藏中文">Priyanka I feel like tools like Notion and NotebookLM they are pretty good. So those are things that we could use. I think that's a good thing that you've given us in terms of what we could look at things a bit more critically and curate your knowledge sources.</p>
+<p class="zh">在工具上，Priyanka，我觉得 Notion、NotebookLM 这类工具挺不错，这些是我们能用的东西。</p>
+<h2 id="closing">Closing · Thanks and where to find Srujana<span class="zh-inline">收尾 · 致谢与联系方式</span></h2>
+<div class="spk answer">Host & Guest · 主持人与嘉宾</div>
+<div class="ts-mark">⏱ 01:17:15,590 → 01:17:25,510</div>
+<p class="en" title="点击显示 / 隐藏中文">Thank you for coming on this show and giving us great insights. Thanks so much Priyanka. It was really nice chatting with you and enjoyed the discussion.</p>
+<p class="zh">主持人：我觉得你给我们的建议很好——我们可以稍微更批判地看问题，并筛选自己的知识来源。谢谢你来到节目，给了我们很好的洞见。嘉宾：非常感谢你，Priyanka。跟你聊得很愉快，我很享受这次讨论。</p>
+<div class="ts-mark">⏱ 01:17:25,520 → 01:17:37,669</div>
+<p class="en" title="点击显示 / 隐藏中文">Where can people find you on cyberspace? Just srujana@gmail.com. That's my email. I'll add that to the show notes. Thank you once again. Thanks Priyanka.</p>
+<p class="zh">主持人：人们能在网络空间哪里找到你？嘉宾：就发邮件到 srujana@gmail.com，这是我的邮箱。主持人：我会把它加到节目笔记里。再次感谢。嘉宾：谢谢 Priyanka。</p>
+<div class="ts-mark">⏱ 01:17:37,679 → 01:17:44,550</div>
+<p class="en" title="点击显示 / 隐藏中文">This is Priyanka Raghavan for software engineering radio. Thank you for listening.</p>
+<p class="zh">主持人：这里是 Priyanka Raghavan，代表软件工程电台。谢谢收听。</p>
+<div class="ts-mark">⏱ 01:17:44,560 → 01:18:10,499</div>
+<p class="en" title="点击显示 / 隐藏中文">Thanks for listening to SE Radio, an educational program brought to you by IEEE Software magazine. For more about the podcast, including other episodes, visit our website at se-radio.net. To provide feedback, you can comment on each episode on the website or reach us on LinkedIn, Facebook, Twitter, or through our Slack channel at seradio.slack.com. You can also email us at team@se-radio.net.</p>
+<p class="zh">旁白：感谢收听 SE Radio——由 IEEE Software 杂志出品的教育节目。想了解更多关于播客的信息（包括其他期节目），请访问我们的网站 se-radio.net。想提供反馈，你可以在网站对每期节目留言，或通过 LinkedIn、Facebook、Twitter，或我们的 Slack 频道 se-radio.slack.com 联系我们。你也可以发邮件到 team@se-radio.net。本期及 SE Radio 的其他所有节目均按 Creative Commons 2.5 许可发布。感谢收听。</p>
+
+<p class="back-top"><a href="#top">↑ 回到顶部</a></p></section>
+
+</main>
+<button id="modeBtn" title="切换显示模式">🌐</button>
+<div id="modeTip">仅英文 / 仅中文 / 中英对照</div>
+<script>
+(function(){
+  var KEY='bilingual-mode';
+  var modes=['en','zh','both'];
+  var labels={'en':'仅英文','zh':'仅中文','both':'中英对照'};
+  var mode=localStorage.getItem(KEY)||'both';
+  var toc=document.getElementById('toc');
+  var modeBtn=document.getElementById('modeBtn');
+
+  function applyMode(){
+    document.body.dataset.mode=mode;
+    modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
+    modeBtn.title='当前：'+labels[mode]+'，点击切换';
+    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+  }
+  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  document.addEventListener('click',function(e){
+    var en=e.target.closest('p.en');
+    if(!en)return;
+    var zh=en.nextElementSibling;
+    if(zh&&zh.classList.contains('zh')){
+      zh.classList.toggle('show');
+    }else{
+      // li 内的情形：.zh 在 li 内部
+      var z=en.parentElement.querySelector(':scope > .zh');
+      if(z)z.classList.toggle('show');
+    }
+  });
+  // 🌐 模式循环
+  modeBtn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    localStorage.setItem(KEY,mode);
+    applyMode();
+  });
+  // 目录折叠
+  var btn=document.getElementById('tocToggle');
+  btn.addEventListener('click',function(){
+    if(window.matchMedia('(max-width:900px)').matches){
+      toc.classList.toggle('show');
+      document.body.classList.toggle('toc-open');
+    }else{
+      toc.classList.toggle('hidden');
+    }
+  });
+  // 窄屏点击目录链接后自动收起抽屉
+  toc.addEventListener('click',function(e){
+    if(e.target.tagName==='A'&&window.matchMedia('(max-width:900px)').matches){
+      toc.classList.remove('show');
+      document.body.classList.remove('toc-open');
+    }
+  });
+  applyMode();
+})();
+</script>
+</body>
+</html>

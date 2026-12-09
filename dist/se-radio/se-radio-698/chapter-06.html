@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Validation Layers and the Art of Prompting — 双语阅读</title>
+<style>:root{
+  --accent:#2563eb; --zh-bg:#f0f6ff; --zh-border:#2563eb;
+  --code-bg:#0f172a; --code-ink:#e2e8f0; --ink:#1f2937;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#faf6f1;color:var(--ink);
+  font:18px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+
+/* ---------- 左侧固定目录 ---------- */
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:300px;overflow-y:auto;
+  background:#fff;border-right:1px solid #e5e7eb;padding:20px 0;
+  transform:translateX(0);transition:transform .25s ease;z-index:20}
+nav#toc.hidden{transform:translateX(-300px)}
+nav#toc h1{font-size:15px;padding:0 20px 8px;color:var(--accent);margin:0}
+nav#toc a{display:block;padding:6px 20px;color:var(--ink);text-decoration:none;
+  font-size:14px;line-height:1.5}
+nav#toc a:hover{background:var(--zh-bg);color:var(--accent)}
+nav#toc a.l1{font-weight:700}
+nav#toc a.l2{font-weight:700}
+nav#toc a.l3{padding-left:40px}
+#tocToggle{position:fixed;top:12px;left:12px;z-index:30;width:40px;height:40px;
+  border:1px solid #e5e7eb;background:#fff;border-radius:8px;font-size:18px;
+  cursor:pointer;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#tocToggle:hover{background:var(--zh-bg)}
+
+/* ---------- 主内容 ---------- */
+main{margin-left:300px;max-width:900px;padding:24px 40px 96px}
+.chapter-head{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:28px}
+.chapter-head .chap-label{color:var(--accent);font-weight:700;font-size:15px;
+  text-transform:uppercase;letter-spacing:.08em}
+.chapter-head h1{margin:6px 0 4px;font-size:30px}
+.chapter-head .chap-sub{color:#6b7280;margin:0;font-size:18px}
+
+/* ---------- 中英对照段落 ---------- */
+p.en{margin:14px 0;transition:background .15s}
+p.en:hover{background:#eef4ff;border-radius:8px;cursor:pointer}
+p.zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}
+p.zh.show{display:block}
+/* 列表项中文与 p.zh 同规格（用户反馈后补上） */
+li .zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}
+li .zh.show{display:block}
+/* 行内标题的中文对照（紧跟英文之后，灰色小字） */
+.zh-inline{color:#6b7280;font-weight:400;margin-left:8px}
+
+/* ---------- 代码块 ---------- */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font:13.5px/1.6 "SF Mono",Menlo,Consolas,monospace}
+code{font-family:"SF Mono",Menlo,Consolas,monospace}
+p code,li code{background:#fde9f3;color:#be185d;border-radius:4px;
+  padding:1px 6px;font-size:.9em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #d1d5db;padding:8px 12px;text-align:left;font-size:16px}
+th{background:#f1f5f9}
+
+/* ---------- 图片 ---------- */
+figure{margin:20px 0}
+figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:8px}
+figcaption{color:#6b7280;font-size:15px;margin-top:8px}
+
+/* ---------- 页码标记 ---------- */
+.page-mark{margin:26px 0 6px;padding-top:8px;border-top:1px dashed #d1d5db;
+  color:#9ca3af;font-size:13px;text-align:right}
+
+/* ---------- 分页按钮 ---------- */
+nav.pager{display:flex;margin-top:44px;border-top:1px solid #e5e7eb;padding-top:18px}
+nav.pager a{flex:1;text-align:center;padding:12px 8px;text-decoration:none;
+  color:var(--ink);border-radius:8px;font-size:16px}
+nav.pager a:hover{background:var(--zh-bg);color:var(--accent)}
+nav.pager a.disabled{opacity:.4;pointer-events:none}
+nav.pager a.center{font-weight:700}
+
+/* ---------- 右下角模式切换按钮 ---------- */
+#modeBtn{position:fixed;right:20px;bottom:20px;z-index:30;width:52px;height:52px;
+  border:none;border-radius:50%;background:var(--accent);color:#fff;font-size:22px;
+  cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#modeBtn:hover{filter:brightness(1.08)}
+#modeTip{position:fixed;right:20px;bottom:80px;z-index:30;background:#111827;
+  color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;display:none}
+#modeBtn:hover + #modeTip{display:block}
+
+/* ---------- 显示模式（body[data-mode]） ---------- */
+body[data-mode="en"] .zh{display:none !important}
+body[data-mode="zh"] .en{display:none !important}
+body[data-mode="zh"] .zh{display:block !important}
+
+/* ---------- 锚点 / 窄屏 ---------- */
+h2,h3{scroll-margin-top:20px}
+@media (max-width:900px){
+  nav#toc{transform:translateX(-300px)}
+  nav#toc.show{transform:translateX(0)}
+  main{margin-left:0;padding:64px 18px 96px}
+  body.toc-open{overflow:hidden}
+}
+.ts-mark{margin:24px 0 4px;font:12.5px/1.4 "SF Mono",Menlo,Consolas,monospace;
+  color:#9ca3af;letter-spacing:.02em}
+.spk{display:inline-block;margin:26px 0 2px;padding:2px 10px;border-radius:999px;
+  background:#eef4ff;color:var(--accent);font-size:13px;font-weight:700;letter-spacing:.04em}
+.spk.answer{background:#fff7ed;color:#b45309}
+.note{background:#fffdf5;border:1px solid #f2e7c9;border-radius:8px;padding:12px 16px;
+  color:#6b7280;font-size:15px;line-height:1.6;margin:0 0 26px}
+</style>
+</head>
+<body data-mode="both">
+<nav id="toc"><h1>目录 / Contents</h1>
+<a class="l1" href="index.html">返回总目录</a>
+<a class="l2" href="#q11">Q11 · How important is validation?<span class="zh-inline">问题 11 · 验证有多重要</span></a>
+<a class="l3" href="#q11-a">Answer: four layers of defence<span class="zh-inline">回答：四层防线</span></a>
+<a class="l2" href="#q12">Q12 · Prompting: techniques and tips<span class="zh-inline">问题 12 · 提示词技巧与建议</span></a>
+<a class="l3" href="#q12-a">Answer: from prompt engineering to prompt optimization<span class="zh-inline">回答：从“写提示”到“自动优化提示”</span></a>
+</nav>
+<button id="tocToggle" title="折叠 / 展开目录">☰</button>
+<main>
+<header class="chapter-head">
+<span class="chap-label">Chapter 6</span>
+<h1>Validation Layers and the Art of Prompting</h1>
+<p class="chap-sub">第 6 章：验证的几层防线与提示词的艺术</p>
+</header>
+<div class="note">整理规则同前：移除逐句时间戳，按语义合并段落，英文保留原话（仅修正语音识别口误），每段标注原字幕起止时间。</div>
+<h2 id="q11">Q11 · How important is validation?<span class="zh-inline">问题 11 · 验证有多重要</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:58:57,109 → 00:59:26,309</div>
+<p class="en" title="点击显示 / 隐藏中文">And I also wanted to ask about validation because often times we would like the LLM system to behave properly and avoid offensive responses, copyright infringement, making things up. So, how important is validation in this architecture? Is that something that is going to be carried out by one of these specialist tools or do we need to do something about that outside of the LLM based application?</p>
+<p class="zh">我还想问关于验证的问题。我们常常希望 LLM 系统行为得当，避免冒犯性回答、版权侵权、编造内容。那么验证在这套架构里有多重要？这件事是由那些专门工具之一来执行，还是我们需要在基于 LLM 的应用之外另做处理？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q11-a">Input → prompting → output → human in the loop<span class="zh-inline">输入 → 提示 → 输出 → 人工介入</span></h3>
+<div class="ts-mark">⏱ 00:59:26,309 → 01:00:42,789</div>
+<p class="en" title="点击显示 / 隐藏中文">right and validation is definitely very very important because these GenAI systems are stochastic and unpredictable so we really need a multi-layered defense and like I called out there would be some of these safety tools right safety or compliance tool and these are actually spread across different layers. So first you start with input validation right so this layer ensures that the user query or the context stays within the scope of the system. So if it was you know an app for recommending tennis products it should not be doing any. medical diagnosis even if somebody were to ask a question that's not its job. So the input layer needs to flag anything that is out of scope, unsafe, malicious upfront and typically we use a mix of deterministic filters like whitelisted phrases, blacklisted phrases, regex patterns and so on and also some lightweight ML models lightweight because we don't want to add to the latency of generation and also because they are more accurate at like flagging anything that is unsafe and these checks have to be fast right so that's the reason we do this.</p>
+<p class="zh">验证确实非常非常重要，因为这些生成式系统是随机、不可预测的，所以我们真的需要多层防御。就像我提到的，这里会有一些安全或合规工具，而且它们实际上分布在不同层级上。首先从输入验证开始：这一层确保用户查询或上下文留在系统范围内。如果这是个推荐网球产品的应用，那它就不该做任何医学诊断，即使有人问了不属于它职责的问题。所以输入层需要提前标记出任何超出范围、不安全、恶意的请求。通常我们会混合使用确定性过滤（比如白名单短语、黑名单短语、正则表达式等）和一些轻量 ML 模型——之所以轻量，是因为我们不想增加生成的延迟，也因为它们在标记不安全内容上更准确。这些检查必须很快，这就是原因。</p>
+<div class="ts-mark">⏱ 01:00:42,789 → 01:01:26,230</div>
+<p class="en" title="点击显示 / 隐藏中文">and apart from the input layer we also have some safeguards in the prompting layer so you can do that by giving instructions to the planner or the LLM core itself and not just give instructions we might also require require it to sort of give feedback in the form of its own confidence. Apart from the main response, it can also give an output field which conveys how confident it is in this response which can be a signal to the orchestrator and the orchestrator can use that to decide if there's something else that needs to be done maybe another round of verification or just blocking the response.</p>
+<p class="zh">除了输入层，我们在提示层也有一些防护措施，可以通过给规划者或 LLM 核心下指令来做。而且不只是下指令，我们可能还要求它以“自我置信度”的形式给出反馈：除了主要回答，它还能输出一个字段来表达自己对这个回答有多大把握，这可以成为编排器的一个信号，编排器据此判断是否需要做别的事情，比如再跑一轮验证，或者干脆拦截这个回答。</p>
+<div class="ts-mark">⏱ 01:01:26,230 → 01:02:33,430</div>
+<p class="en" title="点击显示 / 隐藏中文">Now the next layer that comes into play is the output validation. So in the output validation layer again we have similar to the input validation we have a deterministic sub layer as well as a modeling based one. The deterministic one will have blacklisted phrases and so on. And the ML model layer could check for like things like bias, toxicity, factual accuracy, whether it's really entailed and grounded in evidence and so on. Now in addition to these input validation, prompting and output validation layers often we also have a human in the loop mechanisms like allowing the users to report problems with the output and also a continual audit mechanism where you know regardless of what's going on there is a sample being directed to human auditors to review right and typically the nowadays the audit systems and workflows are also being semi-automated by having LLMs assist the human auditors.</p>
+<p class="zh">接下来起作用的是输出验证。在输出验证层，同样有确定性的一层和基于模型的一层。确定性的那层会有黑名单短语等等；ML 模型那一层可以检查偏见、毒性、事实准确性、回答是否真的被证据蕴含和有依据，等等。除了输入验证、提示和输出验证这几层，我们通常还会有人工介入（human in the loop）机制，比如允许用户上报回答的问题；还有持续审计机制——不管发生什么，都会有一定比例的样本被送到人工审计员那里复核。而且如今审计系统和工作流也在被半自动化，由 LLM 辅助人工审计员。</p>
+<div class="ts-mark">⏱ 01:02:33,430 → 01:03:20,789</div>
+<p class="en" title="点击显示 / 隐藏中文">So just to recap, you have all of these different layers, right? The input validation, prompting, output validation, and post response human in the loop systems. Maybe there's a tiny thing I want to mention that in case people are wondering, do we still need deterministic layers in this validation we do need it because those are the fastest ones to modify just in case something breaks right. The quickest fix that you can do is go and you know add a regex pattern or like some blacklisted phrases and that will stop it from going viral and causing a lot of damage and before we can you know retrain the models. So do a lot of the validations also outside before you send it to the model.</p>
+<p class="zh">简单回顾一下，你有这样几层：输入验证、提示层、输出验证，以及回答之后的人工介入系统。也许还有一个小点我想提一下，万一有人好奇：在这样的验证里我们还需要确定性的一层吗？需要，因为一旦出问题，它们是最快能被修改的。你能做的最快的修复，就是加一条正则或几条黑名单短语，这能在我们重新训练模型之前，阻止它病毒式传播并造成很大损害。所以要在把请求发给模型之前，也在外部做很多验证。</p>
+<h2 id="q12">Q12 · Prompting: techniques and tips<span class="zh-inline">问题 12 · 提示词技巧与建议</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 01:03:20,799 → 01:04:00,230</div>
+<p class="en" title="点击显示 / 隐藏中文">Yes, definitely. The next question to kind of wrap up this architecture section is to do with prompting. All of us have read about different prompting techniques like zero-shot prompting, few-shot, chain of thought, prompt chaining, chain of verification including reading some tips about how we should keep the prompts designed in such a way that the most important part of the prompts are either in the beginning of the prompt or the end of the prompt. What is your take on this whole prompting and is there something that we can do? Any tips that you can give us as listeners writing prompts?</p>
+<p class="zh">是，当然。接下来这个问题可以说是给架构部分收尾，跟提示词有关。我们都读过各种提示词技巧，比如零样本提示、少样本、思维链、提示链、验证链，也读过一些建议：设计提示词时，要让最重要的部分放在开头或结尾。你对这一整套提示词实践怎么看？有什么我们可以做的？对正在写提示词的听众，你有什么建议？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q12-a">A prompt is an instruction to a human; newer models rewrite the rest<span class="zh-inline">提示词就是给人的指令；新模型会替你改写</span></h3>
+<div class="ts-mark">⏱ 01:04:00,240 → 01:04:55,349</div>
+<p class="en" title="点击显示 / 隐藏中文">Right. Right. Yeah. You know the point that you mentioned on the placement is like really valid, right? There is a lot of research on positional placement and so on. And the key thing to remember is when we are trying to prompt, it's almost like you're giving instructions to a human, right? So it's important to make sure that the prompt is clear, well-structured and you know the more context and precision we give, the better the prompt performs, right? And typically a good prompt will have elements like you know the context so that it can extrapolate if it needs to clear input output formats instructions which break down the task into simpler steps input data and examples. So these used to be the elements of a good prompt.</p>
+<p class="zh">对，对。你提到位置这一点确实很站得住脚，这里确实有大量关于位置排布的研究。要记住的关键是：我们写提示词时，几乎就像在给人下指令。所以重要的是保证提示清晰、结构良好，而且我们给的上下文和精度越多，提示表现就越好。通常一个好的提示会包含这些元素：上下文，以便它能推断；清晰的输入输出格式；把任务拆解成更简单步骤的指令；输入数据和示例。这些过去是一个好提示的要素。</p>
+<div class="ts-mark">⏱ 01:04:55,349 → 01:05:25,430</div>
+<p class="en" title="点击显示 / 隐藏中文">Now what has happened uh lately is that the models have gotten so good that we don't need to do all the hard work like it is trying to figure out so it internally there are mechanisms to take even not so great prompts and rewrite them before the model actually works on it. So that's happening with the current generation of models. So you know the onus on us has become a little like lower than before.</p>
+<p class="zh">而最近发生的变化是，模型已经变得非常好，以至于我们不必做所有那些辛苦活——它内部有机制，甚至能把不那么好的提示改写成好的提示，然后再真正执行。现在这一代模型就是这样。所以落在我们身上的负担比以前轻了一些。</p>
+<div class="ts-mark">⏱ 01:05:25,430 → 01:06:07,510</div>
+<p class="en" title="点击显示 / 隐藏中文">You mentioned a bunch of these different techniques for prompting. So if you think about it prompting really is like our language to talk to LLMs. So it's essentially programming through natural language. And most of what you called out they can just briefly go over those prompting techniques like zero-shot prompting is just a direct instruction. Few short prompting is one where you give some examples. It's also called in context learning. So this is a case where we show a few examples and say you know this is how I would like you to do the job. And for more complex reasoning we use techniques like chain of thought prompting.</p>
+<p class="zh">你提到了一堆不同的提示技巧。你想想，提示词其实就是我们和 LLM 说话的语言，本质上是通过自然语言编程。你点到的那些，我可以简要过一遍：零样本提示就是一个直接指令；少样本提示是给出一些示例，也叫上下文学习，也就是我们展示几个例子说“这就是我希望你做事的方式”。</p>
+<div class="ts-mark">⏱ 01:06:07,510 → 01:06:30,950</div>
+<p class="en" title="点击显示 / 隐藏中文">and where we tell the model to think step by step and we provide examples. So this is similar to how one might do math problems we would do step by step and that reduces chance of error. Now apart from that there are lot of other variants like self-consistency, tree of thought, graph of thought and here the model explores multiple reasoning paths and it compares and picks the best one.</p>
+<p class="zh">对于更复杂的推理，我们用思维链（chain of thought）这类技巧，告诉模型一步一步思考，并给出示例。这有点像人做数学题那样一步步来，能降低出错的概率。</p>
+<div class="ts-mark">⏱ 01:06:30,950 → 01:07:02,309</div>
+<p class="en" title="点击显示 / 隐藏中文">Chain of verification is another useful one where the prompt instructs the model to generate an answer and then double-checks and critiques it. And when the tasks are you know a little bit more complex we often end up hitting context window limits. So in those cases we actually break it down into multiple parts and use something called prompt chaining. So essentially the output of one of the earlier prompts will be fed as the input to one of the later prompts.</p>
+<p class="zh">除此之外还有很多变体，比如自洽性（self-consistency）、思维树（tree of thought）、思维图（graph of thought），模型会探索多条推理路径，然后比较并挑出最好的那条。验证链（chain of verification）也很有用：提示词让模型先生成一个答案，然后再自己复核并批评它。</p>
+<div class="ts-mark">⏱ 01:07:02,309 → 01:07:46,150</div>
+<p class="en" title="点击显示 / 隐藏中文">So if you think of all of these techniques whether it is chain of thought, chain of verification, prompt chaining or prompt decomposition, these are all very intuitive because that is how we typically solve problems as humans. Now what I mentioned earlier, the earlier generation of these models, we really had to be very careful in terms of how we communicate with these models mean how we prompt them. But now it's become much more easy and the primary reason like called out a little while back is that you know a lot of these techniques have been incorporated into these models and the focus actually has shifted towards automated prompt optimization.</p>
+<p class="zh">当任务稍复杂一些时，我们常常会撞上上下文窗口的限制。这种情况下，我们就把任务拆成多个部分，用所谓的提示链（prompt chaining）：前面某个提示的输出，作为后面某个提示的输入。你想想这些技巧——不管是思维链、验证链、提示链还是提示分解——都很直观，因为这本来就是人解决问题的方式。</p>
+<div class="ts-mark">⏱ 01:07:46,150 → 01:08:31,990</div>
+<p class="en" title="点击显示 / 隐藏中文">So automated prompt optimization essentially refers to methods that do away with the manual tweaking of prompts. See in earlier days people used to train models you know with labeled examples. So we would have like let's take a simple classification model. We would give a labeled examples and then the model would look at the examples and learn the parameters. Now what's happening with this foundation models is that they've kind of become like a black box to us and the only thing that we can tweak is the prompt. So prompt has essentially become our parameter and what folks have figured out is a way to automatically tweak the prompts based on a set of input and output examples.</p>
+<p class="zh">而我前面提到的：在更早一代的模型上，我们真的得非常小心怎么和模型沟通、怎么提示它。现在则容易得多，主要原因就像我刚才说的，很多这类技巧已经被内化进模型里了。而且焦点实际上已经转移到自动提示优化（automated prompt optimization）上。</p>
+<div class="ts-mark">⏱ 01:08:31,990 → 01:09:09,829</div>
+<p class="en" title="点击显示 / 隐藏中文">and you know some of you might know about gradient descent right. So gradient descent is a learning algorithm where we you know take the old parameters we look at the loss function on our label data and based on that we update the parameters to give a new set. So similar to that we now have techniques which are based on text gradients where we look at the old prompt. We look at the you know loss or some metric on a given set of labeled examples and then we update this prompt just said all of this is happening in the language space and then we get a new prompt.</p>
+<p class="zh">自动提示优化指的是那些免去人工反复调提示词的方法。早些年人们用带标签的示例训练模型：比如一个简单的分类模型，我们给带标签的样本，模型看这些样本然后学出参数。而现在在基础模型上，它们对我们有点像黑盒，我们唯一能调的就是提示词。所以提示词本质上成了我们的参数。于是人们找到了一种办法，基于一组输入输出示例来自动调整提示词。你们有些人可能知道梯度下降：它是一种学习算法，我们拿旧参数、在标注数据上看损失函数，然后据此更新参数，得到一组新参数。类似地，现在有了基于“文本梯度”的技术：我们看旧提示词，在某组带标签的示例上看损失或某个指标，然后在语言空间里更新这个提示词，得到一个新的提示词。</p>
+<div class="ts-mark">⏱ 01:09:09,829 → 01:09:51,590</div>
+<p class="en" title="点击显示 / 隐藏中文">Now there are a bunch of tools out there. I particularly want to call out this framework called DSPy and there's a nice software not just like a package but also a community around this. So DSPy stands for declarative self-improving language programs and here you can declare how you want your system to be and it's not just a one model but it could be a fairly complex agentic system. I mean it could be even be a simple one but it could also be a complex one. You can just declare the architecture of your system and then it automatically writes the low-level prompts and also optimizes them once you give it a bunch of label data.</p>
+<p class="zh">市面上有一堆工具，我特别想提一下 DSPy 这个框架。它不只是一个包，背后还有一个社区。DSPy 代表“声明式自我改进语言程序”（declarative self-improving language programs）。在这里你可以声明系统应该是什么样子——它可能不只是一个模型，也可能是一个相当复杂的智能体系统，也可以是简单的。你只需声明系统架构，它就会自动写出底层的提示词，并且在你给它一批标签数据后自动优化这些提示词。</p>
+<div class="ts-mark">⏱ 01:09:51,590 → 01:10:14,709</div>
+<p class="en" title="点击显示 / 隐藏中文">There's actually a lot of research going on in this space but maybe we can get to it later if we have time. Yeah. Yeah. Probably have another show but I will add the link to the GitHub repo which is github.com/stanfordnlp/dspy. I think it's a great tool and you know personally I've seen great results so worth exploring.</p>
+<p class="zh">这个方向其实有很多研究正在进行，如果有时间我们以后可以再聊。可能得另做一期节目，但我会把 GitHub 仓库链接放到节目笔记里，就是 github.com/stanfordnlp/dspy。我觉得这是个很棒的工具，个人也见过很好的效果，值得探索。</p>
+
+<nav class="pager"><a class="prev" href="chapter-05.html">← 上一章</a><a class="center" href="index.html">返回目录</a><a class="next" href="chapter-07.html">下一章 →</a></nav>
+</main>
+<button id="modeBtn" title="切换显示模式">🌐</button>
+<div id="modeTip">仅英文 / 仅中文 / 中英对照</div>
+<script>
+(function(){
+  var KEY='bilingual-mode';
+  var modes=['en','zh','both'];
+  var labels={'en':'仅英文','zh':'仅中文','both':'中英对照'};
+  var mode=localStorage.getItem(KEY)||'both';
+  var toc=document.getElementById('toc');
+  var modeBtn=document.getElementById('modeBtn');
+
+  function applyMode(){
+    document.body.dataset.mode=mode;
+    modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
+    modeBtn.title='当前：'+labels[mode]+'，点击切换';
+    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+  }
+  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  document.addEventListener('click',function(e){
+    var en=e.target.closest('p.en');
+    if(!en)return;
+    var zh=en.nextElementSibling;
+    if(zh&&zh.classList.contains('zh')){
+      zh.classList.toggle('show');
+    }else{
+      // li 内的情形：.zh 在 li 内部
+      var z=en.parentElement.querySelector(':scope > .zh');
+      if(z)z.classList.toggle('show');
+    }
+  });
+  // 🌐 模式循环
+  modeBtn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    localStorage.setItem(KEY,mode);
+    applyMode();
+  });
+  // 目录折叠
+  var btn=document.getElementById('tocToggle');
+  btn.addEventListener('click',function(){
+    if(window.matchMedia('(max-width:900px)').matches){
+      toc.classList.toggle('show');
+      document.body.classList.toggle('toc-open');
+    }else{
+      toc.classList.toggle('hidden');
+    }
+  });
+  // 窄屏点击目录链接后自动收起抽屉
+  toc.addEventListener('click',function(e){
+    if(e.target.tagName==='A'&&window.matchMedia('(max-width:900px)').matches){
+      toc.classList.remove('show');
+      document.body.classList.remove('toc-open');
+    }
+  });
+  applyMode();
+})();
+</script>
+</body>
+</html>

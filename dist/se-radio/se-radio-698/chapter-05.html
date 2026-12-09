@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Under the Hood: An LLM Application Is a Team — 双语阅读</title>
+<style>:root{
+  --accent:#2563eb; --zh-bg:#f0f6ff; --zh-border:#2563eb;
+  --code-bg:#0f172a; --code-ink:#e2e8f0; --ink:#1f2937;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#faf6f1;color:var(--ink);
+  font:18px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+
+/* ---------- 左侧固定目录 ---------- */
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:300px;overflow-y:auto;
+  background:#fff;border-right:1px solid #e5e7eb;padding:20px 0;
+  transform:translateX(0);transition:transform .25s ease;z-index:20}
+nav#toc.hidden{transform:translateX(-300px)}
+nav#toc h1{font-size:15px;padding:0 20px 8px;color:var(--accent);margin:0}
+nav#toc a{display:block;padding:6px 20px;color:var(--ink);text-decoration:none;
+  font-size:14px;line-height:1.5}
+nav#toc a:hover{background:var(--zh-bg);color:var(--accent)}
+nav#toc a.l1{font-weight:700}
+nav#toc a.l2{font-weight:700}
+nav#toc a.l3{padding-left:40px}
+#tocToggle{position:fixed;top:12px;left:12px;z-index:30;width:40px;height:40px;
+  border:1px solid #e5e7eb;background:#fff;border-radius:8px;font-size:18px;
+  cursor:pointer;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#tocToggle:hover{background:var(--zh-bg)}
+
+/* ---------- 主内容 ---------- */
+main{margin-left:300px;max-width:900px;padding:24px 40px 96px}
+.chapter-head{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:28px}
+.chapter-head .chap-label{color:var(--accent);font-weight:700;font-size:15px;
+  text-transform:uppercase;letter-spacing:.08em}
+.chapter-head h1{margin:6px 0 4px;font-size:30px}
+.chapter-head .chap-sub{color:#6b7280;margin:0;font-size:18px}
+
+/* ---------- 中英对照段落 ---------- */
+p.en{margin:14px 0;transition:background .15s}
+p.en:hover{background:#eef4ff;border-radius:8px;cursor:pointer}
+p.zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}
+p.zh.show{display:block}
+/* 列表项中文与 p.zh 同规格（用户反馈后补上） */
+li .zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}
+li .zh.show{display:block}
+/* 行内标题的中文对照（紧跟英文之后，灰色小字） */
+.zh-inline{color:#6b7280;font-weight:400;margin-left:8px}
+
+/* ---------- 代码块 ---------- */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font:13.5px/1.6 "SF Mono",Menlo,Consolas,monospace}
+code{font-family:"SF Mono",Menlo,Consolas,monospace}
+p code,li code{background:#fde9f3;color:#be185d;border-radius:4px;
+  padding:1px 6px;font-size:.9em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #d1d5db;padding:8px 12px;text-align:left;font-size:16px}
+th{background:#f1f5f9}
+
+/* ---------- 图片 ---------- */
+figure{margin:20px 0}
+figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:8px}
+figcaption{color:#6b7280;font-size:15px;margin-top:8px}
+
+/* ---------- 页码标记 ---------- */
+.page-mark{margin:26px 0 6px;padding-top:8px;border-top:1px dashed #d1d5db;
+  color:#9ca3af;font-size:13px;text-align:right}
+
+/* ---------- 分页按钮 ---------- */
+nav.pager{display:flex;margin-top:44px;border-top:1px solid #e5e7eb;padding-top:18px}
+nav.pager a{flex:1;text-align:center;padding:12px 8px;text-decoration:none;
+  color:var(--ink);border-radius:8px;font-size:16px}
+nav.pager a:hover{background:var(--zh-bg);color:var(--accent)}
+nav.pager a.disabled{opacity:.4;pointer-events:none}
+nav.pager a.center{font-weight:700}
+
+/* ---------- 右下角模式切换按钮 ---------- */
+#modeBtn{position:fixed;right:20px;bottom:20px;z-index:30;width:52px;height:52px;
+  border:none;border-radius:50%;background:var(--accent);color:#fff;font-size:22px;
+  cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#modeBtn:hover{filter:brightness(1.08)}
+#modeTip{position:fixed;right:20px;bottom:80px;z-index:30;background:#111827;
+  color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;display:none}
+#modeBtn:hover + #modeTip{display:block}
+
+/* ---------- 显示模式（body[data-mode]） ---------- */
+body[data-mode="en"] .zh{display:none !important}
+body[data-mode="zh"] .en{display:none !important}
+body[data-mode="zh"] .zh{display:block !important}
+
+/* ---------- 锚点 / 窄屏 ---------- */
+h2,h3{scroll-margin-top:20px}
+@media (max-width:900px){
+  nav#toc{transform:translateX(-300px)}
+  nav#toc.show{transform:translateX(0)}
+  main{margin-left:0;padding:64px 18px 96px}
+  body.toc-open{overflow:hidden}
+}
+.ts-mark{margin:24px 0 4px;font:12.5px/1.4 "SF Mono",Menlo,Consolas,monospace;
+  color:#9ca3af;letter-spacing:.02em}
+.spk{display:inline-block;margin:26px 0 2px;padding:2px 10px;border-radius:999px;
+  background:#eef4ff;color:var(--accent);font-size:13px;font-weight:700;letter-spacing:.04em}
+.spk.answer{background:#fff7ed;color:#b45309}
+.note{background:#fffdf5;border:1px solid #f2e7c9;border-radius:8px;padding:12px 16px;
+  color:#6b7280;font-size:15px;line-height:1.6;margin:0 0 26px}
+</style>
+</head>
+<body data-mode="both">
+<nav id="toc"><h1>目录 / Contents</h1>
+<a class="l1" href="index.html">返回总目录</a>
+<a class="l2" href="#q9">Q9 · Components of an LLM application<span class="zh-inline">问题 9 · LLM 应用的典型组件</span></a>
+<a class="l3" href="#q9-a">Answer: a project team in software<span class="zh-inline">回答：一个软件里的项目团队</span></a>
+<a class="l2" href="#q10">Q10 · Monolith, RAG and agentic AI<span class="zh-inline">问题 10 · 单体、RAG 与智能体架构</span></a>
+<a class="l3" href="#q10-a">Answer: the same team, resized<span class="zh-inline">回答：同一支团队，规模不同</span></a>
+</nav>
+<button id="tocToggle" title="折叠 / 展开目录">☰</button>
+<main>
+<header class="chapter-head">
+<span class="chap-label">Chapter 5</span>
+<h1>Under the Hood: An LLM Application Is a Team</h1>
+<p class="chap-sub">第 5 章：底层结构——LLM 应用就是一支团队</p>
+</header>
+<div class="note">整理规则同前：移除逐句时间戳，按语义合并段落，英文保留原话（仅修正语音识别口误），每段标注原字幕起止时间。</div>
+<h2 id="q9">Q9 · Components of an LLM application<span class="zh-inline">问题 9 · LLM 应用的典型组件</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:48:57,030 → 00:49:40,549</div>
+<p class="en" title="点击显示 / 隐藏中文">I think that's a very good point that you brought out because if you set the ground success criteria that will help you in also changing models as they keep appearing. Yeah, I think that's a very good rule of thumb I think that we should follow. Now like to move into the LLM application architecture under the hood. The reason I want to talk about it is because we've fairly run out of time talking a lot about the model. I want to briefly ask you to lay down what are the typical components that one sees on LLM based applications mainly looking at the architecture over here and can you also tell me which is the most important part if that's possible-</p>
+<p class="zh">我觉得你提的这点非常好，因为如果你定下了明确的成功标准，那么当模型不断出现时，换模型也会更容易。我觉得这是个很好的经验法则，我们应该遵循。现在我想进入 LLM 应用在底层的架构。原因是我们前面花了很多时间谈模型；我想请你简要说明，在一个基于 LLM 的应用里，通常能看到哪些典型组件，主要从架构角度看。另外如果可能的话，也请告诉我哪一部分最重要。</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q9-a">Planner, orchestrator, memory, LLM, tools<span class="zh-inline">规划者、编排器、记忆、LLM、工具</span></h3>
+<div class="ts-mark">⏱ 00:49:40,549 → 00:50:38,390</div>
+<p class="en" title="点击显示 / 隐藏中文">got it yeah so far we were like talking about metrics and the solution from an ML perspective right but when we really design these systems you need to think about the software architecture of LLM. applications and the thing that's like working for a lot of people when it comes to building real large scale applications is this agentic approach and most of the applications we build typically will not you know be the right fit for one big monolithic model you know because you can't just have one model serving your text and images so it you can't control it as efficiently so when you craft it well. It is a modular agentic system with multiple components and together they take care of planning, execution, memory, reasoning, actions and even reflection and learning over time.</p>
+<p class="zh">好，收到。前面我们讲的是指标和从 ML 视角看的解法，但真正设计这些系统时，你需要考虑 LLM 应用的软件架构。在构建真正大规模的应用时，对很多人有效的做法是走智能体（agentic）路线。我们构建的大多数应用通常并不适合用一个巨大的单体模型，因为你不可能让一个模型同时服务文本和图像，也就无法那么高效地控制它。所以如果设计得好，它应该是一个模块化的智能体系统，由多个组件构成，共同负责规划、执行、记忆、推理、行动，甚至反思与持续学习。</p>
+<div class="ts-mark">⏱ 00:50:38,390 → 00:51:11,670</div>
+<p class="en" title="点击显示 / 隐藏中文">So to understand what's going on, imagine a well-run project team where each component maps to a specific role. So at the top we have the planner or the project head and this is the person who understands the overall requirements and translates those requirements into a structured plan breaking the work down into smaller actionable tasks that the rest of the team can execute. Note that the planner doesn't actually do the work. The planner only defines what needs to be done and in what order.</p>
+<p class="zh">要理解这一切，可以想象一个运转良好的项目团队，每个组件对应一个具体角色。最上面是规划者（planner），相当于项目负责人：他理解整体需求，并把需求转成结构化的计划，把工作拆成团队其他人可以执行的、更小的可执行任务。注意，规划者并不真正干活，他只定义要做什么、按什么顺序做。</p>
+<div class="ts-mark">⏱ 00:51:11,670 → 00:51:49,430</div>
+<p class="en" title="点击显示 / 隐藏中文">Now this is where the orchestrator steps in. So the orchestrator is like the program manager, the one who ensures that the plan actually gets executed by coordinating between the various members of the team or in our case the other components of the system. So this orchestrator is not just a messenger keeps an eye on the progress and if something goes wrong can go back to the planner and you know re-trigger the replanning. So together the planner and orchestrator form the control loop of the system. So the planner designs the road map and the orchestrator ensures that the journey stays on track.</p>
+<p class="zh">这时编排器（orchestrator）登场了。编排器就像项目经理，负责通过协调团队各成员（在我们的情形里就是系统的其他组件）来确保计划真的被执行。它不只是传话，还会盯着进度，一旦出问题就能回到规划者那里重新触发规划。所以规划者和编排器共同构成系统的控制回路：规划者设计路线图，编排器确保旅程不跑偏。</p>
+<div class="ts-mark">⏱ 00:51:49,430 → 00:52:24,150</div>
+<p class="en" title="点击显示 / 隐藏中文">Now supporting these two is memory. Think of this as you know the project archive assistant who's responsible for maintaining the meeting note all the decisions task updates so that the everybody in the team has the right context. Now without memory the system might forget the context or repeat unnecessary work or repeat errors. But with memory the agent can reason pretty coherently across sessions or in case of chat you know across various turns of conversation.</p>
+<p class="zh">支撑这两者的是记忆（memory）。你可以把它想成项目档案助理，负责维护会议纪要、所有决策和任务更新，让团队每个人都能拿到正确的上下文。没有记忆，系统会忘掉上下文、重复不必要的工作或者重复错误；有了记忆，智能体就能跨会话（在聊天场景里是跨多轮对话）保持相当连贯的推理。</p>
+<div class="ts-mark">⏱ 00:52:24,150 → 00:53:02,230</div>
+<p class="en" title="点击显示 / 隐藏中文">Now at the core of all of this planning and orchestration memory we actually have something even more important which is the LLM itself. Think of this as the expert strategist or like the Yoda of the team. This is the systems reasoning and thinking engine and this is the one that interprets the goals, reflects on the past outcomes and it provides intelligent guidance. So this module doesn't actually execute anything but it's the central intelligence that everyone else depends on the for guidance. So this works behind the scene.</p>
+<p class="zh">而在所有这些规划、编排和记忆的中心，其实还有一个更重要的东西，就是 LLM 本身。你可以把它想成专家战略家，或者说团队里的“尤达大师”。它是系统的推理与思考引擎，负责解释目标、反思过去的结果，并提供智能的指引。所以这个模块并不真正执行任何东西，但它是其他所有组件都依赖其指引的中心智能，它在幕后工作。</p>
+<div class="ts-mark">⏱ 00:53:02,230 → 00:53:33,349</div>
+<p class="en" title="点击显示 / 隐藏中文">Now apart from all of these four core components, we also have a tool layer which typically varies from application to application and these are like the specialist members of the team. So the tools could be something like the programmers or the graphic designers, business analysts and they do specific jobs which is assigned to them by the orchestrator. Now in an automated system these tools are APIs or external models or any kind of task specific components.</p>
+<p class="zh">除了这四个核心组件，我们还有一个工具层，它通常因应用而异，相当于团队里的专家成员。工具可能是程序员、平面设计师、业务分析师这类角色，他们完成由编排器分配给他们的具体工作。在自动化系统里，这些工具就是 API、外部模型，或者任何任务特定的组件。</p>
+<div class="ts-mark">⏱ 00:53:33,359 → 00:54:08,230</div>
+<p class="en" title="点击显示 / 隐藏中文">Yeah, there are few special kinds of tools that are worth mentioning. The first one is a retriever tool. Sometimes people refer to it as a knowledge access tool and this is equivalent to a research analyst who goes and fetches information. Right? We already saw that retrieval-augmented generation that's RAG. There is a specialized retriever tool that goes and fetches information from databases or some external repositories and that enables the agent to have access to factual information and you know grounds it.</p>
+<p class="zh">有几类特殊的工具值得一提。第一类是检索工具，有时也叫知识访问工具，它相当于一个跑出去取信息的研究分析师，对吧？我们前面已经看到检索增强生成，也就是 RAG。有一个专门的检索工具去从数据库或外部仓库里取信息，这让智能体能拿到事实性信息，从而有所依据。</p>
+<div class="ts-mark">⏱ 00:54:08,230 → 00:54:55,750</div>
+<p class="en" title="点击显示 / 隐藏中文">The second one which is again very important is a safety or guardrails tools. Sometimes this is actually implemented across different layers as separate tools but essentially it plays a role of a compliance or you know quality assurance officer. Uh it makes sure that the input is within scope and the output is safe and aligned to the policy guidelines. Right? So that is the job of this tool. Now just wanted to call out that you know these tools don't just handle information they can even perform actions like uh a tool could go and fill a form just like a human would do send emails you know control a mouse or in case of embodied systems it can capture images stuff like that.</p>
+<p class="zh">第二个同样很重要，是安全或护栏（guardrails）工具。有时它实际上被实现在不同层级上，作为各自的工具，但它本质上扮演合规官或质量保证官的角色：确保输入在范围内、输出安全且符合政策指南。对吧，这就是这个工具的职责。我还想指出，这些工具不只处理信息，它们还能执行动作，比如像人一样填表、发邮件、控制鼠标，在具身系统里还能采集图像之类。</p>
+<div class="ts-mark">⏱ 00:54:55,750 → 00:55:22,630</div>
+<p class="en" title="点击显示 / 隐藏中文">So putting it all together, the planner decides what needs to happen. The orchestrator manages how it happens. The LLM provides the intelligence. Memory ensures that there is continuity of the context and the tools do all the specialized work. And you know this process is also iterative. It's not like a linear flow. And you know planning, execution, reflection, learning, all of this happens in loops.</p>
+<p class="zh">所以合起来看：规划者决定需要发生什么，编排器管理它怎么发生，LLM 提供智能，记忆保证上下文的连续性，工具完成所有专业化的工作。而且这个过程是迭代的，不是线性流程：规划、执行、反思、学习，全都在循环中发生。</p>
+<div class="ts-mark">⏱ 00:55:22,640 → 00:56:10,309</div>
+<p class="en" title="点击显示 / 隐藏中文">Mhm. And there was this question that you had Priyanka on which is the most important would say the planner orchestrator combination is really the control loop and then of course the LLM itself because that is really the intelligence that powers it all right and the tools give you the specific things that you require. So in our tennis case that we discussed earlier, you would have a specialist tool to give uhme level recommendations that would be implemented in this tools, right? Absolutely. So you might have a retrieval tool, you might have a specialized virtual tryon tool which is the one that sold you Roger Federer shoes. So you might have some things like that that are invoked by the orchestrator depending on the need.</p>
+<p class="zh">之前你问过哪一部分最重要：我会说是规划者与编排器的组合，它才是真正的控制回路；然后当然是 LLM 本身，因为它是驱动一切的智能；工具则提供你所需要的具体能力。回到我们前面讨论的网球例子，你会有一个专门工具来给出球拍等级推荐，它就实现在这些工具里，对吧？完全正确。所以你可能有检索工具，也可能有一个专门的虚拟试穿工具——就是那个把“费德勒同款鞋”卖给你的工具。这类东西会根据需要被编排器调用。</p>
+<h2 id="q10">Q10 · Monolith, RAG and agentic AI<span class="zh-inline">问题 10 · 单体、RAG 与智能体架构</span></h2>
+<div class="spk">Question · 提问</div>
+<div class="ts-mark">⏱ 00:56:10,309 → 00:56:54,470</div>
+<p class="en" title="点击显示 / 隐藏中文">I think this has been great because I think we've got a good overview of the architecture. The question I wanted to ask logically next would be when you work with an LLM based app as um developers or software engineers outside sometimes we interact with one monolith it's a black box. You just send a prompt and you get back return. And then sometimes as you say you add a RAG and then sometimes there's this agentic AI architecture where there's a master agent and a lot of I know slave agents if which do the job. Could you talk a little bit about that? How does that fit into the architecture you just now talked about?</p>
+<p class="zh">我觉得这段很好，我们对架构有了不错的概览。接下来顺理成章想问的是：当我们作为外部开发者或软件工程师使用基于 LLM 的应用时，有时我们面对的只是一个单体，一个黑盒——你发一个提示，然后拿回结果。有时如你所说，会加一个 RAG；有时则是这种智能体架构，有一个主智能体（master agent）和很多所谓的从属智能体（slave agents）来干活。能谈谈这个吗？它如何嵌进你刚才讲的架构里？</p>
+<div class="spk answer">Answer · Srujana · 回答 · Srujana</div>
+<h3 id="q10-a">RAG is a resized team, not a different species<span class="zh-inline">RAG 是缩小版的团队，不是另一类物种</span></h3>
+<div class="ts-mark">⏱ 00:56:54,480 → 00:57:28,549</div>
+<p class="en" title="点击显示 / 隐藏中文">Right. Right. And I'm glad you asked this because you know I don't want folks to think that RAG architecture is something different from any of these right from the agentic one that we just talked about. So what's happening here is if you look at a monolithic model it is a team with one. player. That one player is doing everything right is doing the planning orchestration the LLM response. and there's no need for tools. So that's what's happening in case of a monolithic model.</p>
+<p class="zh">好，好。我很高兴你问这个问题，因为我不希望人们以为 RAG 架构和我们刚谈的智能体架构是两回事。这里发生的情况是：如果你看一个单体模型，它就像一支只有一名球员的球队。这一名球员什么都做：规划、编排、LLM 的回复，而且不需要工具。单体模型就是这样。</p>
+<div class="ts-mark">⏱ 00:57:28,549 → 00:58:19,109</div>
+<p class="en" title="点击显示 / 隐藏中文">In case of RAG, you just have a very lean team with essentially three players. So because there is a single flow, there is no need for a plan or a planner. So we don't need a planner there. And what we have there is one tool which is a retriever which is going and fetching the relevant information we have an extremely simplified orchestrator which is just a messenger boy taking the retrieved information to the. LLM which is generating the response. So it is kind of like a simplified version of this architecture which might make sense for some applications. I mean if the application is simple enough that every invocation only requires a retrieval operation followed by generation all you need is simple RAG system.</p>
+<p class="zh">而在 RAG 里，你有的是一支非常精简的团队，本质上只有三个角色。因为只有一条单一流程，所以不需要计划或规划者，因此我们不需要规划者。这里我们有一样工具，就是检索器，它去取相关信息；我们有一个极度简化的编排器，它就是个传信的小弟，把检索到的信息交给生成回答的 LLM。所以它算是这套架构的一个简化版本，对某些应用来说是合理的。</p>
+<div class="ts-mark">⏱ 00:58:19,109 → 00:58:57,109</div>
+<p class="en" title="点击显示 / 隐藏中文">But if you need something uh more complex where depending on the user input or depending on you know the nature of the application we need to make a dynamic plan then you need a planner and if you need a lot of different tools like sometimes you want to answer a knowledge intensive. question sometimes you want to solve a math problem sometimes you want to generate an image then you would need a whole variety of tools and all of this additional coordination effort does answer the query you had. I think it does. Yeah. So, thank you for that.</p>
+<p class="zh">也就是说，如果应用足够简单，每次调用都只需要一次检索加一次生成，那你只需要一个简单的 RAG 系统。但如果你需要更复杂的东西——需要根据用户输入或应用的性质做动态规划——那你就需要规划者。如果你需要很多不同的工具，比如有时要回答知识密集型问题、有时要解数学题、有时要生成图像，那你就需要一整组不同的工具。而这些额外的协调工作，正好回答了你刚才的问题。</p>
+
+<nav class="pager"><a class="prev" href="chapter-04.html">← 上一章</a><a class="center" href="index.html">返回目录</a><a class="next" href="chapter-06.html">下一章 →</a></nav>
+</main>
+<button id="modeBtn" title="切换显示模式">🌐</button>
+<div id="modeTip">仅英文 / 仅中文 / 中英对照</div>
+<script>
+(function(){
+  var KEY='bilingual-mode';
+  var modes=['en','zh','both'];
+  var labels={'en':'仅英文','zh':'仅中文','both':'中英对照'};
+  var mode=localStorage.getItem(KEY)||'both';
+  var toc=document.getElementById('toc');
+  var modeBtn=document.getElementById('modeBtn');
+
+  function applyMode(){
+    document.body.dataset.mode=mode;
+    modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
+    modeBtn.title='当前：'+labels[mode]+'，点击切换';
+    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+  }
+  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  document.addEventListener('click',function(e){
+    var en=e.target.closest('p.en');
+    if(!en)return;
+    var zh=en.nextElementSibling;
+    if(zh&&zh.classList.contains('zh')){
+      zh.classList.toggle('show');
+    }else{
+      // li 内的情形：.zh 在 li 内部
+      var z=en.parentElement.querySelector(':scope > .zh');
+      if(z)z.classList.toggle('show');
+    }
+  });
+  // 🌐 模式循环
+  modeBtn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    localStorage.setItem(KEY,mode);
+    applyMode();
+  });
+  // 目录折叠
+  var btn=document.getElementById('tocToggle');
+  btn.addEventListener('click',function(){
+    if(window.matchMedia('(max-width:900px)').matches){
+      toc.classList.toggle('show');
+      document.body.classList.toggle('toc-open');
+    }else{
+      toc.classList.toggle('hidden');
+    }
+  });
+  // 窄屏点击目录链接后自动收起抽屉
+  toc.addEventListener('click',function(e){
+    if(e.target.tagName==='A'&&window.matchMedia('(max-width:900px)').matches){
+      toc.classList.remove('show');
+      document.body.classList.remove('toc-open');
+    }
+  });
+  applyMode();
+})();
+</script>
+</body>
+</html>
