@@ -82,10 +82,10 @@ TEMP_SUFFIXES = ('.part', '.ytdl', '.aria2', '.temp')
 # 归档行格式为 '<extractor_key> <video_id>', 缺省按 youtube 处理
 DEFAULT_IE_KEY = 'youtube'
 # 允许 yt-dlp 拉取的远程组件: YouTube n/sig JS 挑战求解脚本 (ejs:github, 官方推荐)
-# 与 deno 运行时的 npm 依赖 (ejs:npm). 不启用时 yt-dlp 只能用内置旧版求解脚本,
-# 会报 "n challenge solving failed" 进而触发 "The page needs to be reloaded" 错误.
-# 求解脚本首次下载后写入 yt-dlp 缓存, 之后无需重复联网.
-REMOTE_COMPONENTS = ('ejs:github', 'ejs:npm')
+# ejs:npm 已移除：yt-dlp-ejs 0.8.0 已通过 PYPACKAGE 源提供自包含求解脚本，
+# 无需 deno 解析 npm 依赖（本机无法访问 npm 注册表）。保留 ejs:github 以便
+# 有网络时从 GitHub Release 获取最新脚本；首次下载后写入 yt-dlp 缓存，之后无需重复联网.
+REMOTE_COMPONENTS = ('ejs:github',)
 # yt-dlp 的高频噪音行 (分片/进度重绘), 进度由我们自己的进度行与心跳负责
 _NOISE_PREFIXES = ('[hls @', '[dash @')
 # 从 URL 里直接取 YouTube 视频 id (纯字符串操作, 不联网)
@@ -96,11 +96,25 @@ _YOUTUBE_ID_RE = re.compile(
 # 线程安全的输出锁
 _print_lock = threading.Lock()
 
+import sys
+import threading
+from datetime import datetime
 
 def log(msg: str):
+    # 获取当前时间并格式化为 [YYYY-MM-DD HH:MM:SS] 的形式
+    timestamp = datetime.now().strftime("[%Y-%m-%d %H:%M:%S]")
+    # 将时间戳与消息内容拼接
+    formatted_msg = f"{timestamp} {msg}"
+    
     with _print_lock:
-        print(msg, flush=True)
-
+        try:
+            print(formatted_msg, flush=True)
+        except UnicodeEncodeError:
+            # Windows cmd.exe 控制台编码可能不是 UTF-8 (如 gbk),
+            # 打印含日文/emoji 等字符时会抛出 UnicodeEncodeError,
+            # 这里回退到可替换的编码以避免程序崩溃.
+            enc = sys.stdout.encoding or 'utf-8'
+            print(formatted_msg.encode(enc, errors='replace').decode(enc), flush=True)
 
 # ---------------------------------------------------------------------------
 # 进度可见性辅助: 一行式格式化 / 心跳线程 / yt-dlp 日志转发
@@ -574,15 +588,22 @@ def build_ydl_opts(args, archive_path: str, aria2c: str) -> dict:
     # 关键: 用 aria2c 做多连接分块下载
     if aria2c:
         opts['external_downloader'] = {'default': aria2c}
+        aria2c_args = [
+            f"--split={ARIA2C_SPLIT}",
+            f"--max-connection-per-server={ARIA2C_MAX_CONN}",
+            f"--min-split-size={ARIA2C_MIN_SPLIT}",
+            "--file-allocation=none",
+            "--console-log-level=warn",
+            "--summary-interval=0",
+        ]
+        # yt-dlp 的 cookiefile 只对 yt-dlp 自身的 HTTP 请求生效,
+        # aria2c 作为外部下载器不会自动继承 cookies, 需要显式传入
+        # 否则 googlevideo.com 会返回 403 Forbidden.
+        cookie_file = getattr(args, 'cookies', '')
+        if cookie_file:
+            aria2c_args.append(f"--load-cookies={cookie_file}")
         opts['external_downloader_args'] = {
-            'aria2c': [
-                f"--split={ARIA2C_SPLIT}",
-                f"--max-connection-per-server={ARIA2C_MAX_CONN}",
-                f"--min-split-size={ARIA2C_MIN_SPLIT}",
-                "--file-allocation=none",
-                "--console-log-level=warn",
-                "--summary-interval=0",
-            ],
+            'aria2c': aria2c_args,
         }
 
     if args.audio_only:

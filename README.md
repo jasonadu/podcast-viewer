@@ -65,6 +65,8 @@ python -m subtitle_download.download_video https://www.youtube.com/watch?list=PL
 
 # if authentication is required. export cookies by chrome extention.
 python -m subtitle_download.download_video -f data\youtube-list.txt --cookies data\www.youtube.com_cookies.txt
+
+python src/subtitle_download/dl_subtitle_by_vpn.py --cookies data/www.youtube.com_cookies.txt
 ```
 
 - 引擎：yt-dlp 元数据 + aria2c 16 连接分块下载，ffmpeg 合并音视频（三者均已就位）。
