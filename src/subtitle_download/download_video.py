@@ -48,7 +48,7 @@ import subprocess
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from shutil import which as shutil_which
 
 import yt_dlp
@@ -611,37 +611,49 @@ def build_ydl_opts(args, archive_path: str, aria2c: str) -> dict:
             'key': 'FFmpegExtractAudio',
             'preferredcodec': 'mp3',
             'preferredquality': '192',
+        }, {
+            # 将章节/元数据写入音频文件 (ffmpeg 嵌入 chapters)
+            'key': 'FFmpegMetadata',
+            'add_metadata': True,
+        }]
+    else:
+        # 将章节/元数据写入视频文件 (ffmpeg 嵌入 chapters)
+        opts['postprocessors'] = [{
+            'key': 'FFmpegMetadata',
+            'add_metadata': True,
         }]
 
     opts.update(parse_cookies_opts(args))
     return opts
 
 
-def make_progress_hook(label: str, name: str):
-    """构造单个任务的进度回调: 最多每 PROGRESS_INTERVAL 秒打印一行 (线程安全).
+class ProgressHook:
+    """单个任务的进度回调 (可 pickle，供进程池子进程使用).
 
-    注意: aria2c 作为外部下载器只会在结束时回调一次 'finished', 下载过程中
-    没有增量回调; 因此下载期间的可见性靠 download_one 里的 Heartbeat.
+    最多每 PROGRESS_INTERVAL 秒打印一行。aria2c 作为外部下载器只会在结束时
+    回调一次 'finished'，下载期间的可见性靠 download_one_process 里的 Heartbeat。
     """
-    state = {'last': 0.0}
 
-    def hook(d):
+    def __init__(self, label: str, name: str):
+        self.label = label
+        self.name = name
+        self.last = 0.0
+
+    def __call__(self, d):
         try:
             status = d.get('status')
             if status == 'finished':
-                log(f"{label} 分片传输完成, 正在合并/后处理: {clip(name, 60)}")
+                log(f"{self.label} 分片传输完成, 正在合并/后处理: {clip(self.name, 60)}")
                 return
             if status != 'downloading':
                 return
             now = time.time()
-            if now - state['last'] < PROGRESS_INTERVAL:
+            if now - self.last < PROGRESS_INTERVAL:
                 return
-            state['last'] = now
-            log(f"{label} {format_progress(d)}")
+            self.last = now
+            log(f"{self.label} {format_progress(d)}")
         except Exception:
             pass
-
-    return hook
 
 
 def is_rate_limit_error(err: Exception) -> bool:
@@ -649,11 +661,32 @@ def is_rate_limit_error(err: Exception) -> bool:
     return '429' in s or 'Too Many Requests' in s
 
 
-def download_one(task: dict, ydl_opts: dict, worker_idx: int, idx: int,
-                 total: int, output_dir: str) -> dict:
-    """下载单个视频: 429 指数退避重试 + 独立进度回调/心跳.
+def analyze_url(url: str, cookies_opts: dict, label: str) -> list:
+    """分析 worker (在子进程中运行): 解析单个 URL/播放列表，返回 items 列表。
 
-    返回 {'status': 'ok'|'skip'|'fail', 'name': str, 'error': str}
+    每个子进程独立创建 YoutubeDL 实例 (yt-dlp 非线程安全，子进程内各自实例
+    互不影响)。解析耗时约 30~55s/个，3 个分析进程并发可显著缩短 [2/4] 阶段。
+    """
+    t0 = time.time()
+    try:
+        with Heartbeat(f"解析 {label} {url}"):
+            items = expand_playlist_with_retry(url, cookies_opts, label)
+    except Exception:
+        # 让主进程通过 future.result() 捕获并记录失败
+        raise
+    if len(items) > 1:
+        log(f"[info]   └ 播放列表: {len(items)} 个视频 (用时 {fmt_duration(time.time() - t0)})")
+    else:
+        log(f"[info]   └ 单个视频: {clip(items[0]['name'], 60)} (用时 {fmt_duration(time.time() - t0)})")
+    return items
+
+
+def download_one_process(task: dict, ydl_opts: dict, worker_idx: int, idx: int,
+                         total: int, output_dir: str) -> dict:
+    """下载 worker (在子进程中运行): 下载单个视频。
+
+    每个子进程独立创建 YoutubeDL 实例与进度回调，3 个下载进程并发。
+    返回 {'status': 'ok'|'skip'|'fail', 'name': str, 'error': str}。
     """
     url = task['url']
     name = task['name']
@@ -664,7 +697,7 @@ def download_one(task: dict, ydl_opts: dict, worker_idx: int, idx: int,
         # 每个任务独立 YoutubeDL 实例 + 独立进度回调 (yt-dlp 非线程安全)
         opts = dict(ydl_opts)
         opts['logger'] = YdlLogger(f"{label} ")
-        opts['progress_hooks'] = [make_progress_hook(label, name)]
+        opts['progress_hooks'] = [ProgressHook(label, name)]
 
         try:
             if attempt == 1:
@@ -723,6 +756,10 @@ def main():
                         help='最大视频高度, 0=最佳 (默认 1080)')
     parser.add_argument('-a', '--audio-only', action='store_true',
                         help='仅提取音频 (mp3)')
+    parser.add_argument('--analysis-workers', type=int, default=3,
+                        help='分析进程数，解析 URL/播放列表并发 (默认 3)')
+    parser.add_argument('--download-workers', type=int, default=3,
+                        help='下载进程数，下载视频并发 (默认 3)')
     parser.add_argument('--aria2c', default='',
                         help=f'aria2c 路径 (默认探测: {ARIA2C_DEFAULT_PATH})')
     parser.add_argument('--cookies', default='',
@@ -785,111 +822,141 @@ def main():
 
     log(f"[info] [1/4] 完成, 用时 {fmt_duration(time.time() - t_all)}")
 
-    # ---- [2/4] 解析输入 (归档中已有的先跳过, 零请求) ----
+    # 分析进程 + 下载进程: 流水线, 分析完的立即提交下载
+    ANALYSIS_WORKERS = max(1, args.analysis_workers)
+    DOWNLOAD_WORKERS = max(1, args.download_workers)
+
+    # ---- [2/4] 解析输入 (分析完即进入下载) ----
     log(f"[info] [2/4] 解析输入: {len(urls)} 个 URL "
-        f"(归档已存在或解析缓存命中的不联网)")
+        f"(归档已存在或解析缓存命中的不联网, 分析池 {ANALYSIS_WORKERS} 进程)")
     t_stage = time.time()
-    tasks = []
-    skipped_urls = []
+
+    skipped_urls = []   # URL 级别归档跳过 (第一轮循环中填充)
+    results = []        # 所有下载/跳过结果 (下载池完成后汇总)
+    n_ok = n_skip = n_fail = 0
+    submitted = 0        # 已提交到下载池的任务数
     n_cache = 0
-    for i, url in enumerate(urls, 1):
-        tag = f"({i}/{len(urls)})"
-        # 单个视频的 id 就在 URL 里 → 归档中已有的话连元数据请求都省掉
-        vid = youtube_id_from_url(url)
-        if vid and not is_playlist_url(url) and archive.is_archived(vid, 'Youtube', url):
-            log(f"[SKIP]  {tag} {url} (归档中已存在, 未联网解析)")
-            skipped_urls.append(url)
-            continue
-        # 解析缓存: 之前成功解析过 (含上一次中断前的) → 直接复用, 不联网
-        cached_items = parse_cache.get_items(url) if parse_cache else None
-        if cached_items:
-            if len(cached_items) > 1:
-                log(f"[CACHE] {tag} {clip(url, 60)} "
-                    f"(命中解析缓存: 播放列表 {len(cached_items)} 个视频)")
-            else:
-                log(f"[CACHE] {tag} {clip(url, 60)} "
-                    f"(命中解析缓存: {clip(cached_items[0]['name'], 60)})")
-            tasks.extend(cached_items)
-            n_cache += 1
-            continue
-        log(f"[info] 解析 {tag}: {url}")
-        t0 = time.time()
-        try:
-            with Heartbeat(f"解析 {tag} {url}"):
-                items = expand_playlist_with_retry(url, cookies_opts, tag)
-        except Exception as e:
-            log(f"[FAIL]  无法解析 {url}: {clip(e)}")
-            continue
-        if len(items) > 1:
-            log(f"[info]   └ 播放列表: {len(items)} 个视频 "
-                f"(用时 {fmt_duration(time.time() - t0)})")
-        else:
-            log(f"[info]   └ 单个视频: {clip(items[0]['name'], 60)} "
-                f"(用时 {fmt_duration(time.time() - t0)})")
-        tasks.extend(items)
-        if parse_cache:
-            parse_cache.add(url, items)
 
-    if not tasks:
-        if skipped_urls:
-            log(f"[info] 全部 {len(skipped_urls)} 个 URL 都已在归档中, 无需下载 "
-                f"(总用时 {fmt_duration(time.time() - t_all)})")
-            return 0
-        log('[info] 没有可下载的任务.')
-        return 1
+    ydl_opts = build_ydl_opts(args, archive_path, aria2c)
+
+    analysis_executor = ProcessPoolExecutor(max_workers=ANALYSIS_WORKERS)
+    download_executor = ProcessPoolExecutor(max_workers=DOWNLOAD_WORKERS)
+
+    analysis_futures = {}   # future -> (url, tag, i)
+    download_futures = []   # 所有下载 future, 用于后续 as_completed 汇总
+
+    try:
+        # 1) 提交所有需要解析的 URL 到分析池 (缓存命中/归档跳过的在主进程直接处理)
+        for i, url in enumerate(urls, 1):
+            tag = f"({i}/{len(urls)})"
+            # 单个视频的 id 就在 URL 里 → 归档中已有的话连元数据请求都省掉
+            vid = youtube_id_from_url(url)
+            if vid and not is_playlist_url(url) and archive.is_archived(vid, 'Youtube', url):
+                log(f"[SKIP]  {tag} {url} (归档中已存在, 未联网解析)")
+                skipped_urls.append(url)
+                continue
+            # 解析缓存命中 → 直接复用, 不联网
+            cached_items = parse_cache.get_items(url) if parse_cache else None
+            if cached_items:
+                if len(cached_items) > 1:
+                    log(f"[CACHE] {tag} {clip(url, 60)} "
+                        f"(命中解析缓存: 播放列表 {len(cached_items)} 个视频)")
+                else:
+                    log(f"[CACHE] {tag} {clip(url, 60)} "
+                        f"(命中解析缓存: {clip(cached_items[0]['name'], 60)})")
+                # 缓存命中的也需要归档预检查
+                for task in cached_items:
+                    vid2 = task.get('id') or youtube_id_from_url(task.get('url') or '')
+                    if not vid2 or not archive.is_archived(vid2, task.get('extractor_key') or '',
+                                                           task.get('url') or ''):
+                        submitted += 1
+                        download_futures.append(download_executor.submit(
+                            download_one_process, task, ydl_opts,
+                            (submitted - 1) % DOWNLOAD_WORKERS + 1, submitted, 0,
+                            args.output_dir))
+                    else:
+                        log(f"[SKIP]  {clip(task['name'], 60)} (归档中已存在)")
+                        results.append({'status': 'skip', 'name': task['name'], 'error': ''})
+                n_cache += 1
+                continue
+            log(f"[info] 解析 {tag}: {url}")
+            fut = analysis_executor.submit(analyze_url, url, cookies_opts, tag)
+            analysis_futures[fut] = (url, tag, i)
+
+        # 2) 边解析边下载: 分析完成的立即在主进程做归档预检查, 再提交下载池
+        for fut in as_completed(analysis_futures):
+            url, tag, i = analysis_futures[fut]
+            try:
+                items = fut.result()
+            except Exception as e:
+                log(f"[FAIL]  无法解析 {url}: {clip(e)}")
+                continue
+
+            # 写入解析缓存 (主进程单写, 线程/进程安全)
+            if parse_cache:
+                parse_cache.add(url, items)
+
+            # 归档预检查 + 提交下载 (分析完的就可以进行下载)
+            for task in items:
+                vid = task.get('id') or youtube_id_from_url(task.get('url') or '')
+                if not vid:
+                    # 无法预检查, 直接提交下载
+                    submitted += 1
+                    download_futures.append(download_executor.submit(
+                        download_one_process, task, ydl_opts,
+                        (submitted - 1) % DOWNLOAD_WORKERS + 1, submitted, 0,
+                        args.output_dir))
+                    continue
+                if archive.is_archived(vid, task.get('extractor_key') or '',
+                                       task.get('url') or ''):
+                    log(f"[SKIP]  {clip(task['name'], 60)} (归档中已存在)")
+                    results.append({'status': 'skip', 'name': task['name'], 'error': ''})
+                else:
+                    submitted += 1
+                    download_futures.append(download_executor.submit(
+                        download_one_process, task, ydl_opts,
+                        (submitted - 1) % DOWNLOAD_WORKERS + 1, submitted, 0,
+                        args.output_dir))
+
+    finally:
+        analysis_executor.shutdown(wait=True)
+
+    # 把 URL 级别归档跳过也计入结果汇总
+    results.extend({'status': 'skip', 'name': u, 'error': ''} for u in skipped_urls)
+
     cache_desc = f", 解析缓存命中 {n_cache} 个" if n_cache else ''
-    log(f"[info] [2/4] 完成: 待检查 {len(tasks)} 个视频, "
-        f"归档跳过 {len(skipped_urls)} 个 URL{cache_desc}, "
+    log(f"[info] [2/4] 解析完成: 已提交 {submitted} 个待下载任务{cache_desc}, "
         f"用时 {fmt_duration(time.time() - t_stage)}")
 
-    # ---- [3/4] 归档预检查: 在线程池启动之前把"已下载"筛掉 ----
-    log(f"[info] [3/4] 归档预检查 (线程池启动之前): {archive_path}")
-    t_stage = time.time()
-    pending, archived, unchecked = split_archived(tasks, archive)
-    for task in archived:
-        log(f"[SKIP]  {clip(task['name'], 60)} (归档中已存在)")
-    log(f"[info] [3/4] 完成: 归档跳过合计 {len(skipped_urls) + len(archived)} 个 "
-        f"(URL 阶段 {len(skipped_urls)} + 解析后 {len(archived)}), "
-        f"待下载 {len(pending)} 个"
-        f"{f', 无法预检查 {len(unchecked)} 个' if unchecked else ''}, "
-        f"用时 {fmt_duration(time.time() - t_stage)}")
-    if not pending:
+    if submitted == 0 and not skipped_urls:
+        log(f"[info] 没有可下载的任务. (总用时 {fmt_duration(time.time() - t_all)})")
+        return 0
+    if submitted == 0:
         log(f"[info] 全部任务都已在归档中, 无需下载 "
             f"(总用时 {fmt_duration(time.time() - t_all)})")
         return 0
 
-    # ---- [4/4] 并发下载 ----
-    workers = max(1, args.workers)
-    log(f"[info] [4/4] 并发下载: {len(pending)} 个任务, workers={workers}, "
+    # ---- [3/4] 归档预检查已在分析完成时同步完成; [4/4] 等待下载池 ----
+    log(f"[info] [4/4] 并发下载: {submitted} 个任务, workers={DOWNLOAD_WORKERS}, "
         f"quality={'audio-only' if args.audio_only else args.quality or 'best'}, "
         f"output={os.path.abspath(args.output_dir)}")
 
-    ydl_opts = build_ydl_opts(args, archive_path, aria2c)
-
-    # 线程池并发下载 (每个任务独立 YoutubeDL 实例与进度回调, yt-dlp 非线程安全)
-    results = [{'status': 'skip', 'name': u, 'error': ''} for u in skipped_urls]
-    results.extend({'status': 'skip', 'name': t['name'], 'error': ''} for t in archived)
-    total = len(pending)
-    done = n_ok = n_skip = n_fail = 0
+    done = 0
     t_stage = time.time()
-    with ThreadPoolExecutor(max_workers=workers) as executor:
-        futures = {
-            executor.submit(download_one, task, ydl_opts, i % workers + 1,
-                            i + 1, total, args.output_dir): task
-            for i, task in enumerate(pending)
-        }
-        for fut in as_completed(futures):
-            r = fut.result()
-            results.append(r)
-            done += 1
-            if r['status'] == 'ok':
-                n_ok += 1
-            elif r['status'] == 'skip':
-                n_skip += 1
-            else:
-                n_fail += 1
-            log(f"[info] 进度 {done}/{total}: 成功 {n_ok} / 跳过 {n_skip} / "
-                f"失败 {n_fail} ← {clip(r['name'], 60)}")
+    for df in as_completed(download_futures):
+        r = df.result()
+        results.append(r)
+        done += 1
+        if r['status'] == 'ok':
+            n_ok += 1
+        elif r['status'] == 'skip':
+            n_skip += 1
+        else:
+            n_fail += 1
+        log(f"[info] 下载进度 {done}/{submitted}: 成功 {n_ok} / 跳过 {n_skip} / "
+            f"失败 {n_fail} ← {clip(r['name'], 60)}")
+
+    download_executor.shutdown(wait=True)
 
     # 汇总
     ok = sum(1 for r in results if r['status'] == 'ok')
