@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLMs, Prompts and Context Windows — 双语阅读</title>
+<style>:root{
+  --accent:#2563eb; --zh-bg:#f0f6ff; --zh-border:#2563eb;
+  --code-bg:#0f172a; --code-ink:#e2e8f0; --ink:#1f2937;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#faf6f1;color:var(--ink);
+  font:18px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+
+/* ---------- 左侧固定目录 ---------- */
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:300px;overflow-y:auto;
+  background:#fff;border-right:1px solid #e5e7eb;padding:20px 0;
+  transform:translateX(0);transition:transform .25s ease;z-index:20}
+nav#toc.hidden{transform:translateX(-300px)}
+nav#toc h1{font-size:15px;padding:0 20px 8px;color:var(--accent);margin:0}
+nav#toc a{display:block;padding:6px 20px;color:var(--ink);text-decoration:none;
+  font-size:14px;line-height:1.5}
+nav#toc a:hover{background:var(--zh-bg);color:var(--accent)}
+nav#toc a.l1{font-weight:700}
+nav#toc a.l2{font-weight:700}
+nav#toc a.l3{padding-left:40px}
+#tocToggle{position:fixed;top:12px;left:12px;z-index:30;width:40px;height:40px;
+  border:1px solid #e5e7eb;background:#fff;border-radius:8px;font-size:18px;
+  cursor:pointer;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#tocToggle:hover{background:var(--zh-bg)}
+
+/* ---------- 主内容 ---------- */
+main{margin-left:300px;max-width:900px;padding:24px 40px 96px}
+.chapter-head{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:28px}
+.chapter-head .chap-label{color:var(--accent);font-weight:700;font-size:15px;
+  text-transform:uppercase;letter-spacing:.08em}
+.chapter-head h1{margin:6px 0 4px;font-size:30px}
+.chapter-head .chap-sub{color:#6b7280;margin:0;font-size:18px}
+
+/* ---------- 中英对照段落 ---------- */
+p.en{margin:14px 0;transition:background .15s}
+p.en:hover{background:#eef4ff;border-radius:8px;cursor:pointer}
+p.zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}
+p.zh.show{display:block}
+/* 列表项中文与 p.zh 同规格（用户反馈后补上） */
+li .zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}
+li .zh.show{display:block}
+/* 行内标题的中文对照（紧跟英文之后，灰色小字） */
+.zh-inline{color:#6b7280;font-weight:400;margin-left:8px}
+
+/* ---------- 代码块 ---------- */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font:13.5px/1.6 "SF Mono",Menlo,Consolas,monospace}
+code{font-family:"SF Mono",Menlo,Consolas,monospace}
+p code,li code{background:#fde9f3;color:#be185d;border-radius:4px;
+  padding:1px 6px;font-size:.9em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #d1d5db;padding:8px 12px;text-align:left;font-size:16px}
+th{background:#f1f5f9}
+
+/* ---------- 图片 ---------- */
+figure{margin:20px 0}
+figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:8px}
+figcaption{color:#6b7280;font-size:15px;margin-top:8px}
+
+/* ---------- 页码标记 ---------- */
+.page-mark{margin:26px 0 6px;padding-top:8px;border-top:1px dashed #d1d5db;
+  color:#9ca3af;font-size:13px;text-align:right}
+
+/* ---------- 分页按钮 ---------- */
+nav.pager{display:flex;margin-top:44px;border-top:1px solid #e5e7eb;padding-top:18px}
+nav.pager a{flex:1;text-align:center;padding:12px 8px;text-decoration:none;
+  color:var(--ink);border-radius:8px;font-size:16px}
+nav.pager a:hover{background:var(--zh-bg);color:var(--accent)}
+nav.pager a.disabled{opacity:.4;pointer-events:none}
+nav.pager a.center{font-weight:700}
+
+/* ---------- 右下角模式切换按钮 ---------- */
+#modeBtn{position:fixed;right:20px;bottom:20px;z-index:30;width:52px;height:52px;
+  border:none;border-radius:50%;background:var(--accent);color:#fff;font-size:22px;
+  cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#modeBtn:hover{filter:brightness(1.08)}
+#modeTip{position:fixed;right:20px;bottom:80px;z-index:30;background:#111827;
+  color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;display:none}
+#modeBtn:hover + #modeTip{display:block}
+
+/* ---------- 显示模式（body[data-mode]） ---------- */
+body[data-mode="en"] .zh{display:none !important}
+body[data-mode="zh"] .en{display:none !important}
+body[data-mode="zh"] .zh{display:block !important}
+
+/* ---------- 锚点 / 窄屏 ---------- */
+h2,h3{scroll-margin-top:20px}
+@media (max-width:900px){
+  nav#toc{transform:translateX(-300px)}
+  nav#toc.show{transform:translateX(0)}
+  main{margin-left:0;padding:64px 18px 96px}
+  body.toc-open{overflow:hidden}
+}
+
+/* ---------- 访谈轮次 ---------- */
+.turn{margin:16px 0 10px;padding:0}
+.turn .meta{display:flex;align-items:center;gap:8px;margin:0 0 2px;
+  font-size:12.5px;letter-spacing:.02em}
+.turn .meta .who{font-weight:700;color:var(--accent);text-transform:uppercase}
+.turn .meta .role{color:#9ca3af;font-size:11.5px}
+.turn .meta .ts{font:11.5px/1 "SF Mono",Menlo,Consolas,monospace;background:#eef2ff;
+  color:#4338ca;border-radius:4px;padding:3px 6px}
+.turn p.en{margin:4px 0 6px}
+.turn p.zh{margin:2px 0 10px}
+.turn.q{background:#fff8ee;border-left:3px solid #f59e0b;border-radius:0 8px 8px 0;
+  padding:10px 16px 8px;margin:30px 0 12px}
+.turn.q .meta .who{color:#b45309}
+.turn.q .meta .ts{background:#fef3c7;color:#92400e}
+.turn.q p.zh{background:#fffdf7;border-left:3px solid #fbbf24}
+
+/* ---------- 说明条 ---------- */
+.note{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;
+  padding:12px 16px;margin:0 0 26px;font-size:15px;color:#475569;line-height:1.7}
+.note b{color:#1f2937}
+.epi-meta{color:#6b7280;font-size:14.5px;margin:10px 0 0;line-height:1.6}
+.epi-meta a{text-decoration:none}
+h2.qa-h{font-size:21px;line-height:1.45;margin:34px 0 4px;
+  border-left:5px solid var(--accent);padding-left:10px}
+h2.qa-h .zh-inline{display:block;font-size:15px;margin:4px 0 0;color:#6b7280}
+#opening{font-size:22px}
+nav#toc{padding-top:56px}
+nav#toc a .zh-inline{display:block;margin-left:0;font-size:12.5px}
+</style>
+</head>
+<body data-mode="both">
+<nav id="toc"><h1>目录 / Contents</h1>
+<a class="l1" href="index.html">返回总目录</a>
+<a class="l2" href="#opening">Opening<span class="zh-inline">开场</span></a>
+<a class="l2" href="#q1">Q1 · What is an LLM?<span class="zh-inline">问题 1 · 什么是 LLM？</span></a>
+<a class="l2" href="#q2">Q2 · What is prompt engineering?<span class="zh-inline">问题 2 · 什么是提示工程？</span></a>
+<a class="l2" href="#q3">Q3 · What is a context window?<span class="zh-inline">问题 3 · 什么是上下文窗口？</span></a>
+</nav>
+<button id="tocToggle" title="折叠 / 展开目录">☰</button>
+<main>
+<header class="chapter-head">
+<span class="chap-label">Chapter 1 · Q1–Q3</span>
+<h1>LLMs, Prompts and Context Windows</h1>
+<p class="chap-sub">第 1 章：大语言模型、提示与上下文窗口（问题 1–3）</p>
+</header>
+<div class="note"><b>整理说明</b>：以下按「提问 — 回答」顺序整理，原音频时间戳先行移除，再按语义把同一话题的句子合并成段，随后为每段标注其起始时间戳（mm:ss）。原文未作删减、未作概括，仅修正明显口误（如 “two lacks” → “two lakh”、“STML” → “HTML”、“few short” → “few-shot”）。</div>
+<p class="epi-meta">Software Engineering Radio · Episode 673 · 2025-06-18 · 时长 55:55 · 主持：Priyanka Raghavan ｜ 嘉宾：Abhinav Kimothi<br>来源：<a href="https://se-radio.net/2025/06/se-radio-673-abhinav-kimothi-on-retrieval-augmented-generation/">se-radio.net/2025/06/se-radio-673-abhinav-kimothi-on-retrieval-augmented-generation</a></p>
+<h2 class="qa-h" id="opening">Opening<span class="zh-inline">开场</span></h2>
+<div class="turn"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">00:18</span></div><p class="en" title="点击显示 / 隐藏中文">Hi everyone, I’m Priyanka Raghavan for Software Engineering Radio and I’m in conversation with Abhinav Kimothi on Retrieval Augmented Generation or RAG. Abhinav is the co-founder and VP at Yarnit, an AI-powered platform for content creation, and he’s also the author of the book, <i>A Simple Guide to Retrieval Augmented Generation</i>. He has more than 15 years of experience in building AI and ML solutions, and as you’ll see today, large language models are being used in numerous ways in various industries for automating tasks, using natural language input. In this regard, RAG is something that is talked about to enhance the performance of LLMs. So for this episode, we’ll be using the book from Abhinav to discuss RAG. Welcome to the show, Abhinav.</p><p class="zh">大家好，我是 Software Engineering Radio 的 Priyanka Raghavan，今天和我对谈的是 Abhinav Kimothi，主题是检索增强生成，也就是 RAG。Abhinav 是 Yarnit 的联合创始人兼副总裁，Yarnit 是一个由 AI 驱动的内容创作平台；他也是《A Simple Guide to Retrieval Augmented Generation》一书的作者。他在构建 AI 和机器学习解决方案方面有超过 15 年的经验。正如大家今天会看到的，大语言模型正被各行各业以多种方式用于自动化任务，输入用的是自然语言。在这方面，RAG 正是人们常提到的一种提升 LLM 表现的方法。所以本期节目，我们会借助 Abhinav 的这本书来讨论 RAG。欢迎来到节目，Abhinav。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">01:05</span></div><p class="en" title="点击显示 / 隐藏中文">Hey, thank you so much, Priyanka. It’s great to be here.</p><p class="zh">嘿，非常感谢你，Priyanka。很高兴能来这里。</p></div>
+<div class="turn"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">01:09</span></div><p class="en" title="点击显示 / 隐藏中文">Is there anything else in your bio that I missed out that you would like listeners to know about?</p><p class="zh">你的个人简介里，还有什么我漏掉了、但你希望听众知道的吗？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">01:13</span></div><p class="en" title="点击显示 / 隐藏中文">Oh no, this is absolutely fine.</p><p class="zh">哦，不用了，这样就非常好了。</p></div>
+<h2 class="qa-h" id="q1">Q1 · What is a large language model?<span class="zh-inline">问题 1 · 什么是大语言模型？</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">01:16</span></div><p class="en" title="点击显示 / 隐藏中文">Okay, great. So let’s jump right in. The first thing — when I gave the introduction, I talked about LLMs being used in a lot of industries, but in the first section of the podcast we could just go over some of these terms, and so I’ll ask you to define a few of those things for us. So what is a large language model?</p><p class="zh">好，太好了，那我们直接开始。第一件事——刚才做介绍的时候，我提到 LLM 正被用在很多行业里，但节目第一部分，我们可以先把其中一些术语过一遍，所以我想请你为我们定义其中几个。那么，什么是大语言模型？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">01:34</span></div><p class="en" title="点击显示 / 隐藏中文">That’s a great question. That’s a great place to start the conversation also. Yeah, so large language models — very important — in a way, the LLM is the technology that ushered in this new era of artificial intelligence and everybody’s talking about it. I’m sure by now everybody’s familiar with ChatGPT and the likes. So these applications, which everybody’s using for conversations, text generation, etc., the core technology that they are based on is a large language model, an LLM as we call it.</p><p class="zh">这是个很好的问题，也是开始这场对话的很好的切入点。是啊，大语言模型——非常重要——从某种意义上说，LLM 就是开创了这个人工智能新时代的那项技术，人人都在谈论它。我相信到现在，大家对 ChatGPT 之类的产品都已经很熟悉了。这些应用，大家用来做对话、文本生成等等，它们所基于的核心技术就是大语言模型，也就是我们所说的 LLM。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">02:06</span></div><p class="en" title="点击显示 / 隐藏中文">Technically, LLMs are deep learning models. They have been trained on massive volumes of text, and they’re based on a neural network architecture called the transformer architecture. And they’re so deep that they have billions — and in some cases trillions — of parameters, and hence they’re called large models. What it does is that it gives them unprecedented ability to process text, understand text and generate text. So that’s sort of the technical definition of an LLM. But in layman terms, LLMs are sequence models, or we can say that they’re algorithms that look at a sequence of words and are trying to predict what the next word should be. And how they do it is based on a probability distribution that they have inferred from the data that they have been trained on. So think about it — you can predict the next word, and then the word after that, and the word after that. So that’s how they’re generating coherent text, which we also call natural language.</p><p class="zh">从技术上讲，LLM 是深度学习模型。它们是在海量的文本上训练出来的，基于一种叫作 Transformer 的神经网络架构。而且它们非常“深”，拥有数十亿、在某些情况下甚至数万亿个参数，因此才被称为“大”模型。这赋予了它们前所未有的处理文本、理解文本和生成文本的能力。这大致就是 LLM 的技术定义。但用通俗的话来讲，LLM 是序列模型，或者说，它们是那种看一串词、并试图预测下一个词应该是什么的算法。它们做这件事的方式，是基于从训练数据中推断出来的概率分布。你想想看：你可以预测下一个词，然后紧接着的那个词，再下一个词。它们就是这样生成连贯文本的，我们把这称为自然语言。</p></div>
+<h2 class="qa-h" id="q2">Q2 · What is prompt engineering?<span class="zh-inline">问题 2 · 什么是提示工程？</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">03:15</span></div><p class="en" title="点击显示 / 隐藏中文">That’s great. Another term that’s always used is prompt engineering. A lot of us who go on ChatGPT or other kinds of agents, we just type in normally, but then you see that there’s a lot of literature out there which says if you are good at prompt engineering, you can get better results. So what is prompt engineering?</p><p class="zh">说得很好。另一个总被提到的术语是提示工程。我们很多人上 ChatGPT 或其他类型的智能体时，就是很平常地打字输入，但你又会看到有很多材料说，如果你擅长提示工程，就能得到更好的结果。那么，什么是提示工程？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">03:33</span></div><p class="en" title="点击显示 / 隐藏中文">Yeah, that’s a good question. So LLMs differ from traditional algorithms in the sense that when you’re interacting with an LLM, you’re interacting not in code or not in numbers, but in natural language text. So this input that you’re giving to the LLM in the form of natural language or natural text is called a prompt. So think of a prompt as an instruction or a piece of input that you’re giving to this model.</p><p class="zh">是啊，这是个好问题。LLM 与传统算法的不同之处在于，当你和 LLM 交互时，你不是用代码、也不是用数字在交互，而是用自然语言文本。所以你以自然语言或自然文本的形式给到 LLM 的这个输入，就叫作提示（prompt）。把提示想成你给这个模型的一条指令，或者一份输入。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">03:58</span></div><p class="en" title="点击显示 / 隐藏中文">In fact, if you go back to early 2023, everybody was saying, hey, English is the new programming language, because these AI models, you can just chat with them in English. And it may seem a bit banal if you look at it from a high level, that hey, how can English now become a programming language? But it turns out the way you are structuring your instructions, even in the English language, has a significant effect on the kind of output that this LLM will produce. I mean, English may be the language, but the principles of logic and reasoning, they stay the same. So how you craft your instruction — that becomes very important. And this ability, or the process of crafting the right instruction even in the English language, is what we call prompt engineering.</p><p class="zh">事实上，如果你回到 2023 年初，人人都在说：嘿，英语就是新的编程语言，因为这些 AI 模型，你可以直接用英语和它们聊天。如果从很高的层面看，这似乎有点老生常谈——英语怎么可能变成编程语言呢？但事实证明，即便是用英语，你组织指令的方式，也会对 LLM 产出的输出种类和质量产生显著影响。我的意思是，语言也许还是英语，但逻辑与推理的原则是不变的。所以你怎么去精心构造你的指令，这一点就变得非常重要。而这种能力，或者说即便是用英语也要把指令写对、写好的这个过程，就是我们所称的提示工程。</p></div>
+<h2 class="qa-h" id="q3">Q3 · What is a context window?<span class="zh-inline">问题 3 · 什么是上下文窗口？</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">04:49</span></div><p class="en" title="点击显示 / 隐藏中文">Great. And then obviously the other question I have to ask you is also there’s a lot of talk about this term called context window. What is that?</p><p class="zh">很好。那么显然我还必须问你的另一个问题是：关于“上下文窗口”这个词也有很多讨论。那是什么？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">04:56</span></div><p class="en" title="点击显示 / 隐藏中文">As I said, LLMs are sequence models. They’ll look at a sequence of text and then they will generate some text after that. Now this sequence of text cannot be infinite, and the reason why it can’t be infinite is because of how the algorithm is structured. So there is a limit to how much text the model can look at in terms of the instructions that you’re giving it, and then how much text can it generate after that. So this constraint on the number of — well, it’s technically called tokens, but we’ll use words — so the number of words that the model can process in one go is called the context window of that model. And we started with very less context windows, but now there are models that have context windows of two lakh and three lakh — so they can process two lakh words at a time. So that’s what the context window term means.</p><p class="zh">就像我说过的，LLM 是序列模型。它们会看一段文本序列，然后在这之后生成一些文本。而这段文本序列不可能是无限的，之所以不能无限，是因为算法本身的结构决定的。所以你给它的指令能有多少文本被模型看到、以及它之后能生成多少文本，都是有上限的。这个关于数量的限制——严格来说单位叫 token，但我们这里就用“词”来说——也就是模型一次能处理的词的数量，叫作这个模型的上下文窗口（context window）。我们最早的时候上下文窗口非常小，但现在有些模型的上下文窗口能达到二十万、三十万——也就是一次能处理二十万个词。这就是上下文窗口这个术语的意思。</p></div>
+
+<nav class="pager"><a class="prev disabled" aria-disabled="true">上一章</a><a class="center" href="index.html">返回目录</a><a class="next" href="chapter-02.html">下一章 →</a></nav>
+</main>
+<button id="modeBtn" title="切换显示模式">🌐</button>
+<div id="modeTip">仅英文 / 仅中文 / 中英对照</div>
+<script>
+(function(){
+  var KEY='bilingual-mode';
+  var modes=['en','zh','both'];
+  var labels={'en':'仅英文','zh':'仅中文','both':'中英对照'};
+  var mode=localStorage.getItem(KEY)||'both';
+  var toc=document.getElementById('toc');
+  var modeBtn=document.getElementById('modeBtn');
+
+  function applyMode(){
+    document.body.dataset.mode=mode;
+    modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
+    modeBtn.title='当前：'+labels[mode]+'，点击切换';
+    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+  }
+  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  document.addEventListener('click',function(e){
+    var en=e.target.closest('p.en');
+    if(!en)return;
+    var zh=en.nextElementSibling;
+    if(zh&&zh.classList.contains('zh')){
+      zh.classList.toggle('show');
+    }else{
+      // li 内的情形：.zh 在 li 内部
+      var z=en.parentElement.querySelector(':scope > .zh');
+      if(z)z.classList.toggle('show');
+    }
+  });
+  // 🌐 模式循环
+  modeBtn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    localStorage.setItem(KEY,mode);
+    applyMode();
+  });
+  // 目录折叠
+  var btn=document.getElementById('tocToggle');
+  btn.addEventListener('click',function(){
+    if(window.matchMedia('(max-width:900px)').matches){
+      toc.classList.toggle('show');
+      document.body.classList.toggle('toc-open');
+    }else{
+      toc.classList.toggle('hidden');
+    }
+  });
+  // 窄屏点击目录链接后自动收起抽屉
+  toc.addEventListener('click',function(e){
+    if(e.target.tagName==='A'&&window.matchMedia('(max-width:900px)').matches){
+      toc.classList.remove('show');
+      document.body.classList.remove('toc-open');
+    }
+  });
+  applyMode();
+})();
+</script>
+</body>
+</html>

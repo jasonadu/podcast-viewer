@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hallucinations and What RAG Is For — 双语阅读</title>
+<style>:root{
+  --accent:#2563eb; --zh-bg:#f0f6ff; --zh-border:#2563eb;
+  --code-bg:#0f172a; --code-ink:#e2e8f0; --ink:#1f2937;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#faf6f1;color:var(--ink);
+  font:18px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+
+/* ---------- 左侧固定目录 ---------- */
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:300px;overflow-y:auto;
+  background:#fff;border-right:1px solid #e5e7eb;padding:20px 0;
+  transform:translateX(0);transition:transform .25s ease;z-index:20}
+nav#toc.hidden{transform:translateX(-300px)}
+nav#toc h1{font-size:15px;padding:0 20px 8px;color:var(--accent);margin:0}
+nav#toc a{display:block;padding:6px 20px;color:var(--ink);text-decoration:none;
+  font-size:14px;line-height:1.5}
+nav#toc a:hover{background:var(--zh-bg);color:var(--accent)}
+nav#toc a.l1{font-weight:700}
+nav#toc a.l2{font-weight:700}
+nav#toc a.l3{padding-left:40px}
+#tocToggle{position:fixed;top:12px;left:12px;z-index:30;width:40px;height:40px;
+  border:1px solid #e5e7eb;background:#fff;border-radius:8px;font-size:18px;
+  cursor:pointer;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#tocToggle:hover{background:var(--zh-bg)}
+
+/* ---------- 主内容 ---------- */
+main{margin-left:300px;max-width:900px;padding:24px 40px 96px}
+.chapter-head{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:28px}
+.chapter-head .chap-label{color:var(--accent);font-weight:700;font-size:15px;
+  text-transform:uppercase;letter-spacing:.08em}
+.chapter-head h1{margin:6px 0 4px;font-size:30px}
+.chapter-head .chap-sub{color:#6b7280;margin:0;font-size:18px}
+
+/* ---------- 中英对照段落 ---------- */
+p.en{margin:14px 0;transition:background .15s}
+p.en:hover{background:#eef4ff;border-radius:8px;cursor:pointer}
+p.zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}
+p.zh.show{display:block}
+/* 列表项中文与 p.zh 同规格（用户反馈后补上） */
+li .zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}
+li .zh.show{display:block}
+/* 行内标题的中文对照（紧跟英文之后，灰色小字） */
+.zh-inline{color:#6b7280;font-weight:400;margin-left:8px}
+
+/* ---------- 代码块 ---------- */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font:13.5px/1.6 "SF Mono",Menlo,Consolas,monospace}
+code{font-family:"SF Mono",Menlo,Consolas,monospace}
+p code,li code{background:#fde9f3;color:#be185d;border-radius:4px;
+  padding:1px 6px;font-size:.9em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #d1d5db;padding:8px 12px;text-align:left;font-size:16px}
+th{background:#f1f5f9}
+
+/* ---------- 图片 ---------- */
+figure{margin:20px 0}
+figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:8px}
+figcaption{color:#6b7280;font-size:15px;margin-top:8px}
+
+/* ---------- 页码标记 ---------- */
+.page-mark{margin:26px 0 6px;padding-top:8px;border-top:1px dashed #d1d5db;
+  color:#9ca3af;font-size:13px;text-align:right}
+
+/* ---------- 分页按钮 ---------- */
+nav.pager{display:flex;margin-top:44px;border-top:1px solid #e5e7eb;padding-top:18px}
+nav.pager a{flex:1;text-align:center;padding:12px 8px;text-decoration:none;
+  color:var(--ink);border-radius:8px;font-size:16px}
+nav.pager a:hover{background:var(--zh-bg);color:var(--accent)}
+nav.pager a.disabled{opacity:.4;pointer-events:none}
+nav.pager a.center{font-weight:700}
+
+/* ---------- 右下角模式切换按钮 ---------- */
+#modeBtn{position:fixed;right:20px;bottom:20px;z-index:30;width:52px;height:52px;
+  border:none;border-radius:50%;background:var(--accent);color:#fff;font-size:22px;
+  cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#modeBtn:hover{filter:brightness(1.08)}
+#modeTip{position:fixed;right:20px;bottom:80px;z-index:30;background:#111827;
+  color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;display:none}
+#modeBtn:hover + #modeTip{display:block}
+
+/* ---------- 显示模式（body[data-mode]） ---------- */
+body[data-mode="en"] .zh{display:none !important}
+body[data-mode="zh"] .en{display:none !important}
+body[data-mode="zh"] .zh{display:block !important}
+
+/* ---------- 锚点 / 窄屏 ---------- */
+h2,h3{scroll-margin-top:20px}
+@media (max-width:900px){
+  nav#toc{transform:translateX(-300px)}
+  nav#toc.show{transform:translateX(0)}
+  main{margin-left:0;padding:64px 18px 96px}
+  body.toc-open{overflow:hidden}
+}
+
+/* ---------- 访谈轮次 ---------- */
+.turn{margin:16px 0 10px;padding:0}
+.turn .meta{display:flex;align-items:center;gap:8px;margin:0 0 2px;
+  font-size:12.5px;letter-spacing:.02em}
+.turn .meta .who{font-weight:700;color:var(--accent);text-transform:uppercase}
+.turn .meta .role{color:#9ca3af;font-size:11.5px}
+.turn .meta .ts{font:11.5px/1 "SF Mono",Menlo,Consolas,monospace;background:#eef2ff;
+  color:#4338ca;border-radius:4px;padding:3px 6px}
+.turn p.en{margin:4px 0 6px}
+.turn p.zh{margin:2px 0 10px}
+.turn.q{background:#fff8ee;border-left:3px solid #f59e0b;border-radius:0 8px 8px 0;
+  padding:10px 16px 8px;margin:30px 0 12px}
+.turn.q .meta .who{color:#b45309}
+.turn.q .meta .ts{background:#fef3c7;color:#92400e}
+.turn.q p.zh{background:#fffdf7;border-left:3px solid #fbbf24}
+
+/* ---------- 说明条 ---------- */
+.note{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;
+  padding:12px 16px;margin:0 0 26px;font-size:15px;color:#475569;line-height:1.7}
+.note b{color:#1f2937}
+.epi-meta{color:#6b7280;font-size:14.5px;margin:10px 0 0;line-height:1.6}
+.epi-meta a{text-decoration:none}
+h2.qa-h{font-size:21px;line-height:1.45;margin:34px 0 4px;
+  border-left:5px solid var(--accent);padding-left:10px}
+h2.qa-h .zh-inline{display:block;font-size:15px;margin:4px 0 0;color:#6b7280}
+#opening{font-size:22px}
+nav#toc{padding-top:56px}
+nav#toc a .zh-inline{display:block;margin-left:0;font-size:12.5px}
+</style>
+</head>
+<body data-mode="both">
+<nav id="toc"><h1>目录 / Contents</h1>
+<a class="l1" href="index.html">返回总目录</a>
+<a class="l2" href="#q4">Q4 · What is hallucination?<span class="zh-inline">问题 4 · 什么是幻觉？</span></a>
+<a class="l2" href="#q5">Q5 · What is RAG?<span class="zh-inline">问题 5 · 什么是 RAG？</span></a>
+<a class="l2" href="#q6">Q6 · Which industries are using RAG?<span class="zh-inline">问题 6 · 哪些行业在用 RAG？</span></a>
+</nav>
+<button id="tocToggle" title="折叠 / 展开目录">☰</button>
+<main>
+<header class="chapter-head">
+<span class="chap-label">Chapter 2 · Q4–Q6</span>
+<h1>Hallucinations and What RAG Is For</h1>
+<p class="chap-sub">第 2 章：幻觉与 RAG 的由来（问题 4–6）</p>
+</header>
+<p class="epi-meta">本章对应问题 4–6 · 音频区间 05:49–15:01 · 原文逐段全译，时间戳为段首时间</p>
+<h2 class="qa-h" id="q4">Q4 · What is hallucination, and why does it happen?<span class="zh-inline">问题 4 · 什么是幻觉？它为什么会发生？</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">05:49</span></div><p class="en" title="点击显示 / 隐藏中文">Okay. I think now would be a good time to also talk about what is hallucination and why does it happen in LLMs. And when I was reading your book, the first chapter, you give a very nice example — if there are listeners on the show, we have a listenership from all over the world — but I had a very nice example in your book on what is hallucination and why it happens, and I was wondering if you could use that. It is with respect to trivia on cricket, which is a game we play in the subcontinent, but maybe you could explain what is hallucination using that?</p><p class="zh">好。我觉得现在正好可以谈谈什么是幻觉、以及它为什么会在 LLM 里发生。我在读你的书时，第一章里你给了一个很好的例子——如果节目里有听众，我们的听众来自世界各地——但我在你的书里看到一个讲什么是幻觉、以及幻觉为什么会发生的很好的例子，我想请你用那个例子来讲。它是关于板球冷知识的，板球是我们次大陆玩的一项运动，也许你可以用它来解释什么是幻觉？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">06:23</span></div><p class="en" title="点击显示 / 隐藏中文">Yeah, yeah. Thank you for bringing that up and appreciating that example. Let me first give the context of what hallucinations are. So hallucination means that whatever output the LLM is producing, it is actually incorrect, and it has been observed that in a lot of cases when you ask an LLM a question, it’ll very confidently give you a reply. And if the reply consists of factual information, as a user you will believe that factual information to be accurate, but it is not guaranteed, and in some cases it might just be fabricated information, and that is what we call hallucinations — which is this characteristic of an LLM to sometimes respond confidently with inaccurate information. And like the example of the Cricket World Cup that you were mentioning — so ChatGPT 3.5, or the GPT-3.5 model, was trained up till sometime in 2022. So that’s when the training of that model happened, which means that all the information that was given to this model while training was only up till that point. So if I ask that model a question about the Cricket World Cup that happened in 2023, it sometimes gave me an incorrect response. It said India won the World Cup when in fact Australia had won it, and it gave it very confidently — it gave the score saying India defeated England by so many runs, etc., which is absolutely not true, which is false information, which is an example of what hallucinations are and why do hallucinations happen.</p><p class="zh">是啊，是啊。谢谢你提起并欣赏这个例子。我先讲讲幻觉是什么这个背景。幻觉的意思是，LLM 产出的任何输出，实际上都是不正确的；而且人们观察到，在很多情况下你问 LLM 一个问题，它会非常自信地给你一个回复。如果这个回复里包含事实性信息，作为用户你会相信那个事实性信息是准确的，但这并没有保证，有些情况下它可能纯粹是编造出来的信息，这就是我们所说的幻觉——即 LLM 有时会自信满满地给出不准确信息这一特性。就像你提到的板球世界杯的例子——ChatGPT 3.5，也就是 GPT-3.5 模型，它的训练只到 2022 年的某个时间点。那是这个模型完成训练的时间，也就是说，训练时喂给这个模型的全部信息只到那个时候为止。所以如果我拿 2023 年举行的板球世界杯去问那个模型，它有时会给我错误的回答。它说印度赢了世界杯，而实际上是澳大利亚赢了；而且它说得非常自信，还给出了比分，说印度以多少多少分击败了英格兰等等，这完全不真实，是虚假信息，这就是幻觉是什么、以及幻觉为什么会发生的一个例子。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">08:02</span></div><p class="en" title="点击显示 / 隐藏中文">That is also a very important aspect to understand about LLMs. At the outset, I’d like to mention that LLMs are not trained to be factually accurate. As I said, they are just looking at the probability distribution — in very simplistic terms, they are looking at the probability distribution of words and then trying to predict what the next word in the sequence is going to be. So nowhere in this construct are we programming the LLM to also do a factual verification of the claims that it is making. So inherently that’s not how they have been trained, but the user expectation is that they should be factually accurate, and that’s the reason why they’re criticized for these hallucinations. So if you ask an LLM a question about something that is not public information, some data that they might not be trained on, some confidential information about your organization or you as an individual, the LLM has not been trained on that data.</p><p class="zh">这也是理解 LLM 的一个非常重要的方面。首先我想说明，LLM 的训练目标并不是做到事实准确。就像我说的，它们只是在看概率分布——用非常简单的话说，它们看的是词的概率分布，然后试图预测序列里的下一个词是什么。所以在这个构造里，我们从来没有给 LLM 编程，让它顺便对自己所做的陈述做事实核查。所以从本质上讲，它们并不是那样被训练的，但用户的期待是它们应该事实准确，这就是它们因为这些幻觉而受到批评的原因。所以如果你问 LLM 一个问题，问的是不属于公开信息的内容、一些它可能没有训练过的数据、关于你所在组织或你个人的一些机密信息，那么 LLM 并没有在那份数据上训练过。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">09:03</span></div><p class="en" title="点击显示 / 隐藏中文">So there is no way that it can know that particular snippet of information. So it’ll not be able to answer that. But what it does is it generates actually inaccurate answer. Similarly, these models take a lot of data and time to train. So it’s not that they’re real time, they’re updating in real time. So there is a knowledge cutoff date also with the LLM. But despite all of that, despite these characteristics of training an LLM, even if they have the data, they might still generate responses that are not even true to the training data, because of the nature of training. They’re not trained to replicate information, they’re just trying to predict the next word. So these are the reasons why hallucinations happen, and there has been a lot of criticism of LLMs, and initially they were also dismissed saying, oh, this is not something that we can apply in real world.</p><p class="zh">所以它没有办法知道那一条具体的信息，因此它没办法回答那个问题，但它做的却是生成一个实际上不准确的答案。同样地，这些模型训练需要大量数据和时间，所以它们并不是实时的、并不是在实时更新，因此 LLM 也有一个知识截止日期。但即便如此，尽管 LLM 的训练具有这些特征，即便它们拥有那份数据，它们仍然可能生成连训练数据都不符合的回答，因为训练方式的性质所决定——它们不是被训练来复制信息的，它们只是在试图预测下一个词。这些就是幻觉发生的原因，也因此 LLM 受到了很多批评；最初它们还曾被否定，说，哦，这不是我们能用到真实世界里的东西。</p></div>
+<div class="turn"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">10:00</span></div><p class="en" title="点击显示 / 隐藏中文">Wow, that’s interesting. I never expected that even when the data is available that it could also be factually incorrect. Okay, that’s an interesting note.</p><p class="zh">哇，这很有意思。我从没想到，即便数据是有的，它也可能是事实不正确的。好，这是个很有意思的点。</p></div>
+<h2 class="qa-h" id="q5">Q5 · What is RAG, and why do we need it?<span class="zh-inline">问题 5 · 什么是 RAG？为什么需要它？</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">10:00</span></div><p class="en" title="点击显示 / 隐藏中文">So this would be a perfect time to actually get into what is RAG. So can you explain that to us as what is RAG and why is there a need for RAG?</p><p class="zh">所以现在正是进入“什么是 RAG”的好时机。你能给我们解释一下什么是 RAG、以及为什么需要 RAG 吗？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">10:20</span></div><p class="en" title="点击显示 / 隐藏中文">Right. Let’s start with the need for RAG. We’ve talked about hallucinations. The responses may be suboptimal — as in, they might not have the information, or they might have incorrect information. In both cases the LLMs are not usable in a practical scenario. But it turns out that if you are able to provide some information in the prompt, the LLMs adhere to that information very well. So if I’m able to — again taking the cricket example — say, hey, who won the Cricket World Cup? And within that prompt I also paste the Wikipedia page of the 2023 Cricket World Cup, the LLM will be able to process all that information and find out from that information that I’ve pasted in the prompt that Australia was the winner, and hence it’ll be able to correctly give me the response. So that maybe a very naive example — like pasting this information in the prompt and getting the result. But that is sort of the fundamental concept of RAG. The fundamental idea behind RAG is: if the LLM is provided with the information in the prompt, it’ll be able to respond with a much higher accuracy. So what are the different steps that this is done in? If I were to kind of visualize a workflow — suppose you’re asking a question to the LLM; now instead of sending this question directly to the LLM, if this question can search through a database or a knowledge base where information is stored and fetch the relevant documents — these documents can be Word documents, JSON files, any text documents, even the internet — and fetch the right information from this knowledge base or database.</p><p class="zh">好。我们从“为什么需要 RAG”说起。我们谈过幻觉。回答可能不够理想——也就是说，它们可能没有那份信息，或者它们的信息是不正确的。在这两种情况下，LLM 在实际场景中都用不了。但事实证明，如果你能在提示里提供一些信息，LLM 会很好地遵循那些信息。所以如果我能够——还是用板球这个例子——问：嘿，谁赢了板球世界杯？同时我又在提示里贴上了 2023 年板球世界杯的维基百科页面，那么 LLM 就能处理所有这些信息，并从我贴在提示里的这些信息中找出澳大利亚是赢家，因此它就能正确地给我回答。这也许是一个非常朴素的例子——把信息贴在提示里、然后得到结果。但这大致就是 RAG 的基本概念。RAG 背后的基本思想是：如果把信息提供给 LLM、放在提示里，它就能以高得多的准确度来回答。那么这件事是通过哪些步骤来做的？如果我来把工作流可视化一下——假设你在向 LLM 提一个问题；现在不是把这个直接发给 LLM，而是让这个问题先去一个存放信息的数据库或知识库里检索、取回相关文档——这些文档可以是 Word 文档、JSON 文件、任何文本文件，甚至互联网——并从这个知识库或数据库中取回正确的信息。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">12:12</span></div><p class="en" title="点击显示 / 隐藏中文">Then along with this user question, send this information to the LLM. The LLM will then be able to generate a factually correct response. So these three steps of fetching and retrieving the correct information, augmenting this information with the user’s question, and then sending it to the LLM for generation is what encompasses retrieval augmented generation in three steps.</p><p class="zh">然后，把这个信息连同用户的问题一起发给 LLM。LLM 这时就能生成一个事实正确的回答。所以这三个步骤——取回并检索正确的信息、把这些信息和用户的问题一起做增强、然后发给 LLM 做生成——合起来就是从三个步骤构成了检索增强生成。</p></div>
+<h2 class="qa-h" id="q6">Q6 · Which industries are using RAG?<span class="zh-inline">问题 6 · 哪些行业在用 RAG？</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">12:43</span></div><p class="en" title="点击显示 / 隐藏中文">I think we’ll probably deep dive into this in the next section of the podcast, but before that, what I wanted to ask you was, would you be able to give us some examples in industries which are using RAG?</p><p class="zh">我想我们可能会在节目的下一部分深入讲这个，但在那之前，我想问你的是：你能给我们举一些正在使用 RAG 的行业例子吗？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">12:52</span></div><p class="en" title="点击显示 / 隐藏中文">Almost everywhere that you are using LLM — an LLM where there is a requirement to be factually accurate. RAG is being employed in some shape and form; something that you might be using in your daily life — if you are using the search functionality on ChatGPT, or if you’re uploading a document to ChatGPT and sort of conversing with that document, that’s an example of a RAG system. Similarly, today, if you go and ask for something on Google, you search something on Google, on the top of your page you will get a summary — sort of a textual summary of the results — which is sort of an experimental feature that Google has launched. That is a prime example of RAG. It is looking at all the search results and then passing those search results to the LLM and generating a summary out of that. So that’s an example of RAG.</p><p class="zh">几乎在所有使用 LLM 的地方——只要是有事实准确性要求的 LLM 场景。RAG 都在以某种形态被使用。你日常生活中可能就在用的东西——比如你在用 ChatGPT 的搜索功能，或者你上传一个文档到 ChatGPT、然后跟那个文档对话，这就是一个 RAG 系统的例子。同样地，今天你在 Google 上搜点东西，搜索结果页面的顶部会给你一个摘要——一种结果文本摘要——这是 Google 推出的一个实验性功能。那就是 RAG 的一个典型例子：它查看所有的搜索结果，再把这些搜索结果送给 LLM，从中生成一段摘要。所以那就是 RAG 的一个例子。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">14:09</span></div><p class="en" title="点击显示 / 隐藏中文">Apart from that, a lot of chat bots today are based on that, because if a customer is asking for some support, then the system can look at support documents and respond with the right item. Similarly, virtual assistants like Siri have started using a lot of retrieval in their workflow. It’s being used for content generation, question answering systems for enterprise knowledge management. If you have a lot of information on your SharePoint or in some collaborative workspace, then a RAG system can be built on this collaborative workspace so that users don’t have to search through and look for the right information — they can just ask a question and get that knowledge snippets. So it’s been used in healthcare, in finance, in legal, almost in all the industries. A very interesting use case — Watson AI was using this for commentary during the US Open tennis tournament, because you can generate commentary: you have live scores coming in, so that is one thing that you can pass to the LLM; you have information about the player, about the match, what is happening in other matches, all of that. So there’s information you pass to the LLM and it’ll generate a coherent commentary, which then from text-to-speech models can also be converted into speech. So that’s where RAG systems are being used today.</p><p class="zh">除此之外，今天很多聊天机器人都是基于这个做的，因为如果客户来寻求支持，系统可以去查支持文档，并给出正确的条目。同样地，像 Siri 这样的虚拟助手已经开始在工作流里大量使用检索。它被用于内容生成、企业知识管理的问答系统。如果你的 SharePoint 或某个协作工作空间里存了大量信息，那就可以在这个协作工作空间之上构建一个 RAG 系统，这样用户就不必自己翻找正确的信息——他们只要问一个问题，就能拿到那段知识。所以它已经被用在医疗、金融、法律，几乎所有的行业里。有一个非常有趣的用例——Watson AI 曾在美国网球公开赛期间用它来做解说，因为你可以生成解说词：有实时比分进来，这是你可以传给 LLM 的一类信息；你还有球员的信息、比赛的信息、其他场地正在发生什么，所有这些。所以你把信息传给 LLM，它就能生成连贯的解说词，然后再通过文本转语音模型转成语音。这就是今天 RAG 系统被使用的地方。</p></div>
+
+<nav class="pager"><a class="prev" href="chapter-01.html">← 上一章</a><a class="center" href="index.html">返回目录</a><a class="next" href="chapter-03.html">下一章 →</a></nav>
+</main>
+<button id="modeBtn" title="切换显示模式">🌐</button>
+<div id="modeTip">仅英文 / 仅中文 / 中英对照</div>
+<script>
+(function(){
+  var KEY='bilingual-mode';
+  var modes=['en','zh','both'];
+  var labels={'en':'仅英文','zh':'仅中文','both':'中英对照'};
+  var mode=localStorage.getItem(KEY)||'both';
+  var toc=document.getElementById('toc');
+  var modeBtn=document.getElementById('modeBtn');
+
+  function applyMode(){
+    document.body.dataset.mode=mode;
+    modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
+    modeBtn.title='当前：'+labels[mode]+'，点击切换';
+    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+  }
+  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  document.addEventListener('click',function(e){
+    var en=e.target.closest('p.en');
+    if(!en)return;
+    var zh=en.nextElementSibling;
+    if(zh&&zh.classList.contains('zh')){
+      zh.classList.toggle('show');
+    }else{
+      // li 内的情形：.zh 在 li 内部
+      var z=en.parentElement.querySelector(':scope > .zh');
+      if(z)z.classList.toggle('show');
+    }
+  });
+  // 🌐 模式循环
+  modeBtn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    localStorage.setItem(KEY,mode);
+    applyMode();
+  });
+  // 目录折叠
+  var btn=document.getElementById('tocToggle');
+  btn.addEventListener('click',function(){
+    if(window.matchMedia('(max-width:900px)').matches){
+      toc.classList.toggle('show');
+      document.body.classList.toggle('toc-open');
+    }else{
+      toc.classList.toggle('hidden');
+    }
+  });
+  // 窄屏点击目录链接后自动收起抽屉
+  toc.addEventListener('click',function(e){
+    if(e.target.tagName==='A'&&window.matchMedia('(max-width:900px)').matches){
+      toc.classList.remove('show');
+      document.body.classList.remove('toc-open');
+    }
+  });
+  applyMode();
+})();
+</script>
+</body>
+</html>

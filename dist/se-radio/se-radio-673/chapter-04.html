@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chunking, Caching and Retrieval — 双语阅读</title>
+<style>:root{
+  --accent:#2563eb; --zh-bg:#f0f6ff; --zh-border:#2563eb;
+  --code-bg:#0f172a; --code-ink:#e2e8f0; --ink:#1f2937;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#faf6f1;color:var(--ink);
+  font:18px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+
+/* ---------- 左侧固定目录 ---------- */
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:300px;overflow-y:auto;
+  background:#fff;border-right:1px solid #e5e7eb;padding:20px 0;
+  transform:translateX(0);transition:transform .25s ease;z-index:20}
+nav#toc.hidden{transform:translateX(-300px)}
+nav#toc h1{font-size:15px;padding:0 20px 8px;color:var(--accent);margin:0}
+nav#toc a{display:block;padding:6px 20px;color:var(--ink);text-decoration:none;
+  font-size:14px;line-height:1.5}
+nav#toc a:hover{background:var(--zh-bg);color:var(--accent)}
+nav#toc a.l1{font-weight:700}
+nav#toc a.l2{font-weight:700}
+nav#toc a.l3{padding-left:40px}
+#tocToggle{position:fixed;top:12px;left:12px;z-index:30;width:40px;height:40px;
+  border:1px solid #e5e7eb;background:#fff;border-radius:8px;font-size:18px;
+  cursor:pointer;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#tocToggle:hover{background:var(--zh-bg)}
+
+/* ---------- 主内容 ---------- */
+main{margin-left:300px;max-width:900px;padding:24px 40px 96px}
+.chapter-head{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:28px}
+.chapter-head .chap-label{color:var(--accent);font-weight:700;font-size:15px;
+  text-transform:uppercase;letter-spacing:.08em}
+.chapter-head h1{margin:6px 0 4px;font-size:30px}
+.chapter-head .chap-sub{color:#6b7280;margin:0;font-size:18px}
+
+/* ---------- 中英对照段落 ---------- */
+p.en{margin:14px 0;transition:background .15s}
+p.en:hover{background:#eef4ff;border-radius:8px;cursor:pointer}
+p.zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}
+p.zh.show{display:block}
+/* 列表项中文与 p.zh 同规格（用户反馈后补上） */
+li .zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}
+li .zh.show{display:block}
+/* 行内标题的中文对照（紧跟英文之后，灰色小字） */
+.zh-inline{color:#6b7280;font-weight:400;margin-left:8px}
+
+/* ---------- 代码块 ---------- */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font:13.5px/1.6 "SF Mono",Menlo,Consolas,monospace}
+code{font-family:"SF Mono",Menlo,Consolas,monospace}
+p code,li code{background:#fde9f3;color:#be185d;border-radius:4px;
+  padding:1px 6px;font-size:.9em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #d1d5db;padding:8px 12px;text-align:left;font-size:16px}
+th{background:#f1f5f9}
+
+/* ---------- 图片 ---------- */
+figure{margin:20px 0}
+figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:8px}
+figcaption{color:#6b7280;font-size:15px;margin-top:8px}
+
+/* ---------- 页码标记 ---------- */
+.page-mark{margin:26px 0 6px;padding-top:8px;border-top:1px dashed #d1d5db;
+  color:#9ca3af;font-size:13px;text-align:right}
+
+/* ---------- 分页按钮 ---------- */
+nav.pager{display:flex;margin-top:44px;border-top:1px solid #e5e7eb;padding-top:18px}
+nav.pager a{flex:1;text-align:center;padding:12px 8px;text-decoration:none;
+  color:var(--ink);border-radius:8px;font-size:16px}
+nav.pager a:hover{background:var(--zh-bg);color:var(--accent)}
+nav.pager a.disabled{opacity:.4;pointer-events:none}
+nav.pager a.center{font-weight:700}
+
+/* ---------- 右下角模式切换按钮 ---------- */
+#modeBtn{position:fixed;right:20px;bottom:20px;z-index:30;width:52px;height:52px;
+  border:none;border-radius:50%;background:var(--accent);color:#fff;font-size:22px;
+  cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#modeBtn:hover{filter:brightness(1.08)}
+#modeTip{position:fixed;right:20px;bottom:80px;z-index:30;background:#111827;
+  color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;display:none}
+#modeBtn:hover + #modeTip{display:block}
+
+/* ---------- 显示模式（body[data-mode]） ---------- */
+body[data-mode="en"] .zh{display:none !important}
+body[data-mode="zh"] .en{display:none !important}
+body[data-mode="zh"] .zh{display:block !important}
+
+/* ---------- 锚点 / 窄屏 ---------- */
+h2,h3{scroll-margin-top:20px}
+@media (max-width:900px){
+  nav#toc{transform:translateX(-300px)}
+  nav#toc.show{transform:translateX(0)}
+  main{margin-left:0;padding:64px 18px 96px}
+  body.toc-open{overflow:hidden}
+}
+
+/* ---------- 访谈轮次 ---------- */
+.turn{margin:16px 0 10px;padding:0}
+.turn .meta{display:flex;align-items:center;gap:8px;margin:0 0 2px;
+  font-size:12.5px;letter-spacing:.02em}
+.turn .meta .who{font-weight:700;color:var(--accent);text-transform:uppercase}
+.turn .meta .role{color:#9ca3af;font-size:11.5px}
+.turn .meta .ts{font:11.5px/1 "SF Mono",Menlo,Consolas,monospace;background:#eef2ff;
+  color:#4338ca;border-radius:4px;padding:3px 6px}
+.turn p.en{margin:4px 0 6px}
+.turn p.zh{margin:2px 0 10px}
+.turn.q{background:#fff8ee;border-left:3px solid #f59e0b;border-radius:0 8px 8px 0;
+  padding:10px 16px 8px;margin:30px 0 12px}
+.turn.q .meta .who{color:#b45309}
+.turn.q .meta .ts{background:#fef3c7;color:#92400e}
+.turn.q p.zh{background:#fffdf7;border-left:3px solid #fbbf24}
+
+/* ---------- 说明条 ---------- */
+.note{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;
+  padding:12px 16px;margin:0 0 26px;font-size:15px;color:#475569;line-height:1.7}
+.note b{color:#1f2937}
+.epi-meta{color:#6b7280;font-size:14.5px;margin:10px 0 0;line-height:1.6}
+.epi-meta a{text-decoration:none}
+h2.qa-h{font-size:21px;line-height:1.45;margin:34px 0 4px;
+  border-left:5px solid var(--accent);padding-left:10px}
+h2.qa-h .zh-inline{display:block;font-size:15px;margin:4px 0 0;color:#6b7280}
+#opening{font-size:22px}
+nav#toc{padding-top:56px}
+nav#toc a .zh-inline{display:block;margin-left:0;font-size:12.5px}
+</style>
+</head>
+<body data-mode="both">
+<nav id="toc"><h1>目录 / Contents</h1>
+<a class="l1" href="index.html">返回总目录</a>
+<a class="l2" href="#q10">Q10 · Chunking and context<span class="zh-inline">问题 10 · 分块与上下文</span></a>
+<a class="l2" href="#q11">Q11 · Performance and semantic caching<span class="zh-inline">问题 11 · 性能与语义缓存</span></a>
+<a class="l2" href="#q12">Q12 · Retrieval and cosine similarity<span class="zh-inline">问题 12 · 检索与余弦相似度</span></a>
+</nav>
+<button id="tocToggle" title="折叠 / 展开目录">☰</button>
+<main>
+<header class="chapter-head">
+<span class="chap-label">Chapter 4 · Q10–Q12</span>
+<h1>Chunking, Caching and Retrieval</h1>
+<p class="chap-sub">第 4 章：分块、缓存与检索（问题 10–12）</p>
+</header>
+<p class="epi-meta">本章对应问题 10–12 · 音频区间 24:18–32:41 · 原文逐段全译，时间戳为段首时间</p>
+<h2 class="qa-h" id="q10">Q10 · Does chunking distort sentence meaning?<span class="zh-inline">问题 10 · 分块会不会把句子切得语义不完整？</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">24:18</span></div><p class="en" title="点击显示 / 隐藏中文">Very interesting. So I wanted to ask you — I was just thinking about it, it was not my original list of questions. When you talk about this chunking, what happens is if the chunking — like suppose you’ve got a big sentence, like “Priyanka is intelligent”, and “Priyanka is” gets into one chunk and “intelligent” goes into another chunk. I don’t know, do you have like this distortion of the sentence because of chunking?</p><p class="zh">非常有意思。所以我想问你——我刚才就在想这件事，它并不在我原本的问题清单上。你谈的这个分块，问题是如果分块——假设你有一个长句子，比如“Priyanka is intelligent”，结果“Priyanka is”被切进一个块，“intelligent”落进另一个块。我不知道，会不会因为分块而导致句子被扭曲？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">24:40</span></div><p class="en" title="点击显示 / 隐藏中文">Yeah, I mean that’s a great question because it can happen. So there are different chunking strategies to deal with it, but I’ll talk about the simplest one that helps prevent this — helps maintain that context — is that between two chunks you also maintain some degree of overlap. So it’s like, if I say “Priyanka is a good person” and my chunk size is two words, for example — so the chunks would be “Priyanka is”, “a good”, “good person” — but if I maintain an overlap, then the word “is” would be in both the chunks. So if I expand this idea — then first of all I will chunk only at the end of sentence. So I don’t break a sentence completely, and then I can have overlapping sentences in adjacent chunks so that I don’t miss the context.</p><p class="zh">是啊，这是个很好的问题，因为这种情况确实会发生。应对它有各种不同的分块策略，但我要讲最简单的那个，它有助于防止这个问题——有助于保住那份上下文——就是让两个块之间也保留一定程度的重叠（overlap）。就像是，如果我说“Priyanka is a good person”，而我的块大小是两个词，举例来说——那么这些块就会是“Priyanka is”“a good”“good person”——但如果我保留重叠，那么“is”这个词就会同时出现在两个块里。所以如果把这个想法展开——那么首先，我只在句子结束时切分。这样我就不会把一个句子完全截断，然后我可以让相邻的块之间有重叠的句子，这样就不会丢掉上下文。</p></div>
+<div class="turn"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">25:36</span></div><p class="en" title="点击显示 / 隐藏中文">Got it. So when you search, you’ll be like searching on both the places where — like to your nearest neighbors, whatever would that be?</p><p class="zh">明白了。所以当你检索时，你会像是在两个地方都去搜——比如找最近的邻居之类的，是这样吗？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">25:45</span></div><p class="en" title="点击显示 / 隐藏中文">Yeah. So even if I retrieve one chunk, the last sentences of the previous chunk will come, and the first few sentences of the next chunk will come — even if I’m retrieving a single chunk.</p><p class="zh">对。所以即便我只检索一个块，前一个块的最后几句会带过来，后一个块的前几句也会带过来——哪怕我只检索单个块。</p></div>
+<div class="turn"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">25:55</span></div><p class="en" title="点击显示 / 隐藏中文">Okay, that’s interesting. So I think some of us who have been, say, software engineers for quite some time, I think we’ve had a very similar concept also in terms of — we’ve had this, like I used to work in the oil and gas industry. So we used to do these kinds of triangulations when we actually — in graphics programming, where you actually end up rendering a chunk of the earth’s surface, for example. So like there might be different types of rocks, and so like this, where one rock differs from another, like that will be shown in triangulation, just as an example. And so what happens is that when you actually do the indexing for that data, when you’re actually rendering something on the screen, you actually have the previous surface as well as the next surface as well. So I was just seeing that — just clicked.</p><p class="zh">好，这很有意思。所以我想我们这些做了很久软件工程师的人，也有一个非常相似的概念——我们有过这种……比如我以前在石油天然气行业工作。我们在做图形编程时，会做这类三角剖分，比如你最终要渲染地球表面的一块区域。那里可能有不同类型的岩石，一块岩石和另一块不同，举个例子，这会在三角剖分中体现出来。于是当你真正为那些数据做索引时，当你在屏幕上渲染某个东西时，你实际上既有前一块表面，也有后一块表面。所以我刚才看到这个——突然就通了。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">26:39</span></div><p class="en" title="点击显示 / 隐藏中文">Something very similar — very similar happens in chunking also. So you are maintaining context, right? You’re not losing information that was there in the previous part. You’re maintaining this overlap. So that context sort of holds together.</p><p class="zh">非常类似——分块里发生的也是非常类似的事。所以你是在保住上下文，对吧？你没有丢掉前一部分里存在的信息，你在保留这份重叠。于是那部分上下文就大致连在一起。</p></div>
+<div class="turn"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">26:52</span></div><p class="en" title="点击显示 / 隐藏中文">Okay, that’s very interesting to know.</p><p class="zh">好，知道这个很有意思。</p></div>
+<h2 class="qa-h" id="q11">Q11 · Performance and semantic caching<span class="zh-inline">问题 11 · 性能与语义缓存</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">26:52</span></div><p class="en" title="点击显示 / 隐藏中文">I wanted to ask you also in terms of — since you’re dealing with a lot of text, I’m assuming that performance is also a big issue. So do you have like caching? Is that something that’s also a big part of the RAG enabled design?</p><p class="zh">我还想问你，关于——既然你要处理大量文本，我猜性能也是个大问题。那你们有缓存这类东西吗？它也是 RAG 系统设计里很重要的组成部分吗？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">27:07</span></div><p class="en" title="点击显示 / 隐藏中文">Yeah. Caching is very important. What kind of vector database you are using becomes very important. What kind of — so when you are searching and retrieving information, what kind of retrieval methodology or retrieval algorithm you are using becomes very important, and more so in case when we are dealing with LLMs, because every time you are going to the LLM, you’re incurring a cost. Because every time it is computing you’re using your resources. So chunk size also plays an important role. Like if I’m giving large chunks to the LLM, you are incurring more costs. So number of chunks you have to optimize. So there are several things that play a part to improve the performance of the system. So there’s a lot of experimentation that needs to be done vis-a-vis the user expectations and costs. So you need — so users want answers immediately. So your system cannot have latency, but LLMs inherently introduce a latency to the system, and if you are adding a layer of retrieval before going to the LLM, that again increases the latency of the system. So you have to optimize all of this. So caching, as you said, has become an important part in all generative AI applications. And it’s not just caching like regular caching, it’s something called semantic caching, where you’re not just caching queries and searching for the exact queries, you are also going to the cache if the query is somewhat similar to the cached query. So if the semantic meaning of the two queries is the same, you go to the cache instead of going through the entire workflow.</p><p class="zh">对。缓存非常重要。你用哪种向量数据库变得非常重要。还有你用哪种——当你检索信息时，你用的是哪种检索方法或检索算法变得非常重要，在涉及 LLM 的场景下更是如此，因为每次去问 LLM，你都在产生成本。因为每次它做计算，你都在消耗资源。所以块大小也起重要作用。比如如果我把大块文本给 LLM，你就在花更多成本。所以块的数量你必须优化。所以有好几样东西会影响并改善系统性能。这需要做大量实验权衡用户期待与成本。所以你需要——用户想要立刻得到答案，所以你的系统不能有延迟，但 LLM 本身就会给系统带来延迟，而如果你在去 LLM 之前又加了一层检索，那又会进一步增加系统延迟。所以你必须把这一切都优化好。所以就像你说的，缓存在所有生成式 AI 应用里都成了重要组成部分。而且它不只是普通的缓存，而是所谓的语义缓存（semantic caching）：你不只是把查询缓存起来、然后去找完全相同的查询，如果新查询与某个缓存查询有些相似，你也会去命中缓存。所以如果两个查询的语义含义相同，你就去缓存取，而不必走完整个工作流。</p></div>
+<h2 class="qa-h" id="q12">Q12 · How does retrieval actually work?<span class="zh-inline">问题 12 · 检索到底是怎么做的？</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">28:48</span></div><p class="en" title="点击显示 / 隐藏中文">Actually. So we’ve looked at two different parts of like the data sources, chunking, and we talked about caching. So let me now talk a little bit about the retrieval part. How do you do the retrieving? Is the indexing pipeline helping you with the retrieving?</p><p class="zh">其实。我们已经看了数据源、分块这两个不同部分，也谈到了缓存。那现在让我谈一点检索部分。你是怎么做检索的？索引流水线对检索有帮助吗？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">28:59</span></div><p class="en" title="点击显示 / 隐藏中文">Right. Retrieval is the core component of RAG system. Like without retrieval there is no RAG. So how that happens — let’s talk about how you search things, right? Like the simplest form of searching text is your Boolean search. Like if I press Control F on my word processor and I type a word, the exact matches will get highlighted, right? But there is lack of context in that. So that’s the simplest form of searching. So think of it like, if I am asking a query — who won the 2023 Cricket World Cup — and that exact phrase is present in a document, I can do a Control F search for that, fetch that and pass that to the LLM, right? Like that will be the simplest form of search. But practically that does not work, because the question that the user is asking will not be present in any document. So what do we have to do now? We have to do like sort of a semantic search.</p><p class="zh">好。检索是 RAG 系统的核心组件。没有检索就没有 RAG。那么它是怎么发生的——我们聊聊你是怎么搜索东西的，对吧？最简单的文本搜索形式是布尔搜索。比如我在文字处理软件里按 Ctrl+F，输入一个词，完全匹配的地方会被高亮，对吧？但那缺少上下文。所以那是最简单的搜索形式。把它想成这样：如果我查询的是——谁赢了 2023 年板球世界杯——而这个确切的说法出现在某个文档里，我可以按 Ctrl+F 搜它，取回那段，再传给 LLM，对吧？那会是最简单的搜索形式。但实际上这行不通，因为用户问的那个问题并不会原样出现在任何文档里。那我们现在该怎么做？我们得做一种语义搜索。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">29:58</span></div><p class="en" title="点击显示 / 隐藏中文">We have to grasp the meaning of the question and then try to find out, okay, which documents might have the similar answer, or which chunks might have the similar answer. Now that is done — the most popular way of doing that is through something called cosine similarity. Now how is that done — I talked about embeddings, right? Like your data, your text is converted into a vector. So a vector is a series of numbers that can be plotted in an N-dimensional space. Like if I look at a graph paper, a two-dimensional sort of X axis and Y axis, a vector will be X, Y. So my query also needs to be converted into a vector form. So the query goes to an embedding algorithm and is converted into a vector form. Now this query is then plotted on the same vector space in which all the chunks are also there. And now you are trying to calculate which chunk, the vector of which chunk, is closest to this query. And that can be done through — that’s a distance calculation, like in vector algebra or in coordinate geometry. That can be done through L1, L2 distance calculations. But what is the most popular way of doing that today in RAG systems is through something called cosine similarity.</p><p class="zh">我们必须抓住问题的含义，然后试图找出：好，哪些文档可能包含类似的答案，或者哪些块可能包含类似的答案。而做这件事——最流行的方式是通过一种叫作余弦相似度（cosine similarity）的东西。那它是怎么做的——我讲过嵌入，对吧？你的数据、你的文本被转换成一个向量。向量就是一串数字，可以画在 N 维空间里。就像我看一张坐标纸，二维的 X 轴和 Y 轴，一个向量就是 X、Y。那么我的查询也需要被转换成向量形式。于是查询被送进一个嵌入算法，转换成向量形式。然后这个查询被画到所有块也都在其中的同一个向量空间里。接着你试图计算：哪个块的向量离这个查询最近。而这可以通过——这是一种距离计算，就像向量代数或坐标几何里的那样。这可以通过 L1、L2 距离计算来完成。但今天在 RAG 系统里最流行的方式，是通过所谓的余弦相似度。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">31:53</span></div><p class="en" title="点击显示 / 隐藏中文">So what you’re trying to do is — between these two vectors, your query vector and the document vectors, you are trying to calculate the cosine of the angle between them, the angle from the origin. Like if I draw a line from the origin to the vector, what is the angle between? So if it’s zero — means if it’s exactly similar, cosine of zero will be one, right? If it’s perpendicular, orthogonal to your query — which means that there is absolutely no similarity — cosine will be zero. And if it’s like exactly opposite, it’ll be minus one or something like that, right? So then this is the way how you identify which documents or which chunks are similar to my query vector, similar to my question. So then I can retrieve one chunk, or I can retrieve top five chunks or top two chunks. I can also have a cutoff that, hey, if the cosine similarity is less than 0.7, then just say that I could not find anything that is similar, and then I retrieve these chunks and then I can send it to the LLM for further processing. So this is how retrieval happens, and there are different algorithms, but this embedding-based cosine similarity is one of the more popular ones, mostly used everywhere today in RAG systems.</p><p class="zh">所以你要做的是——在这两个向量之间，你的查询向量和文档向量之间，你试图计算它们夹角的余弦值，也就是从原点出发的夹角。就像我从原点向这个向量画一条线，它们之间的夹角是多少？如果夹角是零——意味着完全相似，那么零的余弦值是一，对吧？如果它是垂直的、与你的查询正交——意味着完全没有相似性——余弦值就是零。而如果它完全相反，那就会是负一，或者类似这样的值，对吧？那么这就是你识别哪些文档、哪些块与我的查询向量相似、与我的问题相似的方法。然后我可以取回一个块，也可以取回前五个块或前两个块。我还可以设一个截断阈值：嘿，如果余弦相似度低于 0.7，那就直接说我没找到任何相似的内容；否则我就把这些块取回来，再送给 LLM 做进一步处理。这就是检索发生的方式，还有不同的算法，但这种基于嵌入的余弦相似度是更流行的做法之一，如今在 RAG 系统里几乎到处都在用。</p></div>
+
+<nav class="pager"><a class="prev" href="chapter-03.html">← 上一章</a><a class="center" href="index.html">返回目录</a><a class="next" href="chapter-05.html">下一章 →</a></nav>
+</main>
+<button id="modeBtn" title="切换显示模式">🌐</button>
+<div id="modeTip">仅英文 / 仅中文 / 中英对照</div>
+<script>
+(function(){
+  var KEY='bilingual-mode';
+  var modes=['en','zh','both'];
+  var labels={'en':'仅英文','zh':'仅中文','both':'中英对照'};
+  var mode=localStorage.getItem(KEY)||'both';
+  var toc=document.getElementById('toc');
+  var modeBtn=document.getElementById('modeBtn');
+
+  function applyMode(){
+    document.body.dataset.mode=mode;
+    modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
+    modeBtn.title='当前：'+labels[mode]+'，点击切换';
+    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+  }
+  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  document.addEventListener('click',function(e){
+    var en=e.target.closest('p.en');
+    if(!en)return;
+    var zh=en.nextElementSibling;
+    if(zh&&zh.classList.contains('zh')){
+      zh.classList.toggle('show');
+    }else{
+      // li 内的情形：.zh 在 li 内部
+      var z=en.parentElement.querySelector(':scope > .zh');
+      if(z)z.classList.toggle('show');
+    }
+  });
+  // 🌐 模式循环
+  modeBtn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    localStorage.setItem(KEY,mode);
+    applyMode();
+  });
+  // 目录折叠
+  var btn=document.getElementById('tocToggle');
+  btn.addEventListener('click',function(){
+    if(window.matchMedia('(max-width:900px)').matches){
+      toc.classList.toggle('show');
+      document.body.classList.toggle('toc-open');
+    }else{
+      toc.classList.toggle('hidden');
+    }
+  });
+  // 窄屏点击目录链接后自动收起抽屉
+  toc.addEventListener('click',function(e){
+    if(e.target.tagName==='A'&&window.matchMedia('(max-width:900px)').matches){
+      toc.classList.remove('show');
+      document.body.classList.remove('toc-open');
+    }
+  });
+  applyMode();
+})();
+</script>
+</body>
+</html>

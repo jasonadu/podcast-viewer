@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Augmentation, Prompting and Models — 双语阅读</title>
+<style>:root{
+  --accent:#2563eb; --zh-bg:#f0f6ff; --zh-border:#2563eb;
+  --code-bg:#0f172a; --code-ink:#e2e8f0; --ink:#1f2937;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#faf6f1;color:var(--ink);
+  font:18px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+
+/* ---------- 左侧固定目录 ---------- */
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:300px;overflow-y:auto;
+  background:#fff;border-right:1px solid #e5e7eb;padding:20px 0;
+  transform:translateX(0);transition:transform .25s ease;z-index:20}
+nav#toc.hidden{transform:translateX(-300px)}
+nav#toc h1{font-size:15px;padding:0 20px 8px;color:var(--accent);margin:0}
+nav#toc a{display:block;padding:6px 20px;color:var(--ink);text-decoration:none;
+  font-size:14px;line-height:1.5}
+nav#toc a:hover{background:var(--zh-bg);color:var(--accent)}
+nav#toc a.l1{font-weight:700}
+nav#toc a.l2{font-weight:700}
+nav#toc a.l3{padding-left:40px}
+#tocToggle{position:fixed;top:12px;left:12px;z-index:30;width:40px;height:40px;
+  border:1px solid #e5e7eb;background:#fff;border-radius:8px;font-size:18px;
+  cursor:pointer;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#tocToggle:hover{background:var(--zh-bg)}
+
+/* ---------- 主内容 ---------- */
+main{margin-left:300px;max-width:900px;padding:24px 40px 96px}
+.chapter-head{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:28px}
+.chapter-head .chap-label{color:var(--accent);font-weight:700;font-size:15px;
+  text-transform:uppercase;letter-spacing:.08em}
+.chapter-head h1{margin:6px 0 4px;font-size:30px}
+.chapter-head .chap-sub{color:#6b7280;margin:0;font-size:18px}
+
+/* ---------- 中英对照段落 ---------- */
+p.en{margin:14px 0;transition:background .15s}
+p.en:hover{background:#eef4ff;border-radius:8px;cursor:pointer}
+p.zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}
+p.zh.show{display:block}
+/* 列表项中文与 p.zh 同规格（用户反馈后补上） */
+li .zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}
+li .zh.show{display:block}
+/* 行内标题的中文对照（紧跟英文之后，灰色小字） */
+.zh-inline{color:#6b7280;font-weight:400;margin-left:8px}
+
+/* ---------- 代码块 ---------- */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font:13.5px/1.6 "SF Mono",Menlo,Consolas,monospace}
+code{font-family:"SF Mono",Menlo,Consolas,monospace}
+p code,li code{background:#fde9f3;color:#be185d;border-radius:4px;
+  padding:1px 6px;font-size:.9em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #d1d5db;padding:8px 12px;text-align:left;font-size:16px}
+th{background:#f1f5f9}
+
+/* ---------- 图片 ---------- */
+figure{margin:20px 0}
+figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:8px}
+figcaption{color:#6b7280;font-size:15px;margin-top:8px}
+
+/* ---------- 页码标记 ---------- */
+.page-mark{margin:26px 0 6px;padding-top:8px;border-top:1px dashed #d1d5db;
+  color:#9ca3af;font-size:13px;text-align:right}
+
+/* ---------- 分页按钮 ---------- */
+nav.pager{display:flex;margin-top:44px;border-top:1px solid #e5e7eb;padding-top:18px}
+nav.pager a{flex:1;text-align:center;padding:12px 8px;text-decoration:none;
+  color:var(--ink);border-radius:8px;font-size:16px}
+nav.pager a:hover{background:var(--zh-bg);color:var(--accent)}
+nav.pager a.disabled{opacity:.4;pointer-events:none}
+nav.pager a.center{font-weight:700}
+
+/* ---------- 右下角模式切换按钮 ---------- */
+#modeBtn{position:fixed;right:20px;bottom:20px;z-index:30;width:52px;height:52px;
+  border:none;border-radius:50%;background:var(--accent);color:#fff;font-size:22px;
+  cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#modeBtn:hover{filter:brightness(1.08)}
+#modeTip{position:fixed;right:20px;bottom:80px;z-index:30;background:#111827;
+  color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;display:none}
+#modeBtn:hover + #modeTip{display:block}
+
+/* ---------- 显示模式（body[data-mode]） ---------- */
+body[data-mode="en"] .zh{display:none !important}
+body[data-mode="zh"] .en{display:none !important}
+body[data-mode="zh"] .zh{display:block !important}
+
+/* ---------- 锚点 / 窄屏 ---------- */
+h2,h3{scroll-margin-top:20px}
+@media (max-width:900px){
+  nav#toc{transform:translateX(-300px)}
+  nav#toc.show{transform:translateX(0)}
+  main{margin-left:0;padding:64px 18px 96px}
+  body.toc-open{overflow:hidden}
+}
+
+/* ---------- 访谈轮次 ---------- */
+.turn{margin:16px 0 10px;padding:0}
+.turn .meta{display:flex;align-items:center;gap:8px;margin:0 0 2px;
+  font-size:12.5px;letter-spacing:.02em}
+.turn .meta .who{font-weight:700;color:var(--accent);text-transform:uppercase}
+.turn .meta .role{color:#9ca3af;font-size:11.5px}
+.turn .meta .ts{font:11.5px/1 "SF Mono",Menlo,Consolas,monospace;background:#eef2ff;
+  color:#4338ca;border-radius:4px;padding:3px 6px}
+.turn p.en{margin:4px 0 6px}
+.turn p.zh{margin:2px 0 10px}
+.turn.q{background:#fff8ee;border-left:3px solid #f59e0b;border-radius:0 8px 8px 0;
+  padding:10px 16px 8px;margin:30px 0 12px}
+.turn.q .meta .who{color:#b45309}
+.turn.q .meta .ts{background:#fef3c7;color:#92400e}
+.turn.q p.zh{background:#fffdf7;border-left:3px solid #fbbf24}
+
+/* ---------- 说明条 ---------- */
+.note{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;
+  padding:12px 16px;margin:0 0 26px;font-size:15px;color:#475569;line-height:1.7}
+.note b{color:#1f2937}
+.epi-meta{color:#6b7280;font-size:14.5px;margin:10px 0 0;line-height:1.6}
+.epi-meta a{text-decoration:none}
+h2.qa-h{font-size:21px;line-height:1.45;margin:34px 0 4px;
+  border-left:5px solid var(--accent);padding-left:10px}
+h2.qa-h .zh-inline{display:block;font-size:15px;margin:4px 0 0;color:#6b7280}
+#opening{font-size:22px}
+nav#toc{padding-top:56px}
+nav#toc a .zh-inline{display:block;margin-left:0;font-size:12.5px}
+</style>
+</head>
+<body data-mode="both">
+<nav id="toc"><h1>目录 / Contents</h1>
+<a class="l1" href="index.html">返回总目录</a>
+<a class="l2" href="#q13">Q13 · What kinds of prompts make augmentation work better?<span class="zh-inline">问题 13 · 增强环节可以用哪些提示技巧？</span></a>
+<a class="l2" href="#q14">Q14 · Foundation models, fine-tuning and model choice<span class="zh-inline">问题 14 · 基础模型、微调与选型</span></a>
+<a class="l2" href="#q15">Q15 · Open source vs proprietary<span class="zh-inline">问题 15 · 开源 vs 专有</span></a>
+</nav>
+<button id="tocToggle" title="折叠 / 展开目录">☰</button>
+<main>
+<header class="chapter-head">
+<span class="chap-label">Chapter 5 · Q13–Q15</span>
+<h1>Augmentation, Prompting and Models</h1>
+<p class="chap-sub">第 5 章：增强、提示与生成模型（问题 13–15）</p>
+</header>
+<p class="epi-meta">本章对应问题 13–15 · 音频区间 32:41–42:31 · 原文逐段全译，时间戳为段首时间</p>
+<h2 class="qa-h" id="q13">Q13 · What kinds of prompts make augmentation work better?<span class="zh-inline">问题 13 · 增强环节可以用哪些提示技巧？</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">32:41</span></div><p class="en" title="点击显示 / 隐藏中文">Okay. This is really good. And I think the question I had on how similarity is calculated is answered now because you talked about using this cosine for actually doing the similarity. Now that we’ve talked about the retrieval, I want to dive a bit more into the augmentation part, and here we talked briefly about prompt engineering when we did the introduction, but what are the different types of prompts that can be given to get better results? Can you maybe talk us through that? Because there’s a lot of literature in your book also where you talk about different types of prompt engineering.</p><p class="zh">好。这非常有用。我想我关于相似度怎么算的问题现在已经有答案了，因为你讲了用余弦值来实际计算相似度。既然我们谈完了检索，我想再深入一点讲增强部分，在开头介绍时我们简单提过提示工程，那么为了得到更好的结果，可以给哪些不同类型的提示？你能带我们过一遍吗？因为你书里也有很多内容在讲不同类型的提示工程。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">33:15</span></div><p class="en" title="点击显示 / 隐藏中文">Yeah, so let me mention a few prompt engineering techniques because that’s what the augmentation step more commonly is about. It’s about prompt engineering, though there is also a component of fine tuning, which — but that becomes really complex. So let’s just think of augmentation as putting the user query and the retrieved chunks or retrieved documents together. So a simple way of doing that is, hey, this is the question — answer only based on these chunks — and I paste that in the prompt, send that to the LLM, and the LLM responds. So that’s the simplest way of doing it. Now sometimes — let’s think about it — what happens if the answer to the question is not there in the chunks? The LLM might still hallucinate. So another way of dealing with that, a very intuitive way of dealing with that, is saying, hey, if you can’t find the answer, just say “I don’t know”. With that simple instruction, the LLM is able to process it, and if it does not find the answer, then it’ll sort of generate that result. Now, if I want the answer to be in a certain format — saying, what is the sentiment of this particular piece of chunk? And I don’t want positive, negative — I want, say, angry, jealous, something like this, right? And if I have specific categorizations in my mind, let’s say I want to categorize sentiments into A, B and C, but the LLM does not know what A, B and C are — I can give examples in the prompt itself.</p><p class="zh">好，那我来讲几个提示工程技巧，因为增强这一步更常见的其实就是这个。就是提示工程，虽然其中还有微调的成分，但那会变得非常复杂。所以我们就把增强理解为把用户查询和检索到的块或检索到的文档拼在一起。那么简单做法就是：嘿，这是问题——只根据这些块来回答——我把它贴进提示里，发给 LLM，LLM 就回复了。那是最简单的做法。那有时候——我们想想——如果问题对应的答案不在这些块里，会怎样？LLM 仍然可能产生幻觉。所以应对这种情况的另一种方式，一种非常直觉的方式，就是告诉它：嘿，如果你找不到答案，就直接说“我不知道”。有了这条简单的指令，LLM 就能处理，如果它找不到答案，它就会生成那样的结果。再比如，如果我希望回答是某种特定格式——比如问：这一段块的“情绪”是什么？我不要正面的、负面的，我要比如说愤怒、嫉妒之类的，对吧？如果我心里有特定的分类，比如说我想把情绪分成 A、B、C，但 LLM 并不知道 A、B、C 是什么——我可以在提示里直接给出例子。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">34:45</span></div><p class="en" title="点击显示 / 隐藏中文">So what I can say is: identify the sentiment in this retrieved chunk, and here are a few examples of what sentiments look like. So I paste a paragraph and then say sentiment is A, I paste another paragraph and I say sentiment is B. Turns out that language models are excellent at adhering to these examples. This is something that is called few-shot prompting — few-shot means that I am giving a few examples within the prompt so that the LLM responds in the similar manner as my examples. So that’s another way of prompt augmentation. Now there are other techniques — something that has become very popular in reasoning models today, which is called chain of thought. It basically provides the LLM with the way it should reason through the context and provide an answer. Like for example, if I were to ask who the best team of the ODI World Cup is, and then I also give it a set of instructions saying hey, this is how you should reason step by step — that is prompting the LLM to sort of think, not generate an answer at once but think about what the answer should be. That is something called chain of thought reasoning. And there are several others, but these are the ones that are mostly popular and used in RAG systems.</p><p class="zh">所以我可以这样说：识别这个检索块里的情绪，这里有几个情绪长什么样的例子。于是我贴一段文字，说情绪是 A；再贴另一段，说情绪是 B。结果发现，语言模型非常擅长遵循这些例子。这就叫作少样本提示（few-shot prompting）——few-shot 的意思是我在提示里给几个例子，好让 LLM 按我例子的方式来回应。所以那是提示增强的另一种方式。还有一些其他技巧——一种如今在推理模型里非常流行的技巧，叫作思维链（chain of thought）。它基本上给了 LLM 一条路径：它该如何在上下文里推理并给出答案。举个例子，如果我要问 ODI 世界杯最好的球队是谁，然后我又给它一组指令说：嘿，你应该这样一步一步推理——那就是在提示 LLM 去思考，不是一次性生成答案，而是先想清楚答案应该是什么。这就叫思维链推理。还有好几种其他技巧，但这些是 RAG 系统里最流行、最常用的。</p></div>
+<div class="turn"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">36:06</span></div><p class="en" title="点击显示 / 隐藏中文">Yeah, in fact I’ve been doing this for a course just to understand, get better at prompt engineering. And one of the things I learned was also like — we were working on an example of a data pipeline, you’re trying to use LLMs to produce SQL query for a database. And I found that exactly what you’re saying — like if you had given some example queries on how it should be given, this is the database, this is like the data model, these are the particular examples — like if I ask you what is the product with the highest review rating, and I give it an example of what the SQL query is, then I feel that the answers are much better than if I were to just ask the question like, can you please produce an SQL query for what is the highest rating of a product? So I think it’s quite fascinating to see this, the few-shot prompting, which you talked about, but also the chain of thought reasoning. It also helps with debugging, right? To see how it’s working.</p><p class="zh">是啊，其实我为了弄懂、为了把提示工程练得更好，正在上一门相关的课。我学到的一点也是——我们当时在做一个数据管道的例子，想用 LLM 为数据库生成 SQL 查询。我发现情况正是你说的那样——如果你先给出一些示例查询，告诉它该怎么做：这是数据库、这是数据模型、这些是具体的例子——比如我问“评分最高的产品是哪个”，并给它一个 SQL 查询的例子，那我感觉答案要比我直接问“你能写一条查询产品最高评分的 SQL 吗”好得多。所以我觉得看到这一点挺有意思的，你讲的少样本提示，还有思维链推理。它也有助于调试，对吧？可以看到它是怎么运作的。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">36:55</span></div><p class="en" title="点击显示 / 隐藏中文">Yeah, absolutely. And there’s several others that you can experiment with and see if it works for your use case. But prompt engineering is also not an exact science. It’s based on how well the LLM is responding in your particular use case.</p><p class="zh">是啊，绝对如此。还有好几种其他技巧你可以去试，看它对你的用例是否有效。但提示工程也不是一门精确科学。它取决于 LLM 在你的特定用例里响应得有多好。</p></div>
+<h2 class="qa-h" id="q14">Q14 · Foundation models, fine-tuning and model choice<span class="zh-inline">问题 14 · 基础模型、微调与选型</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">37:12</span></div><p class="en" title="点击显示 / 隐藏中文">Okay, great. So the next thing which I want to talk about, which is also in your book, which is Chapter four — we talk about generation, how the responses are generated based on augmented prompts. And here you talk about the concept of the models which are used in the LLMs. So can you tell us what are these foundational models?</p><p class="zh">好，太好了。接下来我想谈的，也是你书里的内容，是第四章——我们讲生成，讲回答是如何基于增强后的提示被生成的。这里你谈到了 LLM 里所用模型这个概念。你能告诉我们这些基础模型（foundational models）是什么吗？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">37:29</span></div><p class="en" title="点击显示 / 隐藏中文">Right, so as we said LLMs, they are models that are trained on massive amounts of data, billions of parameters, in some cases trillions of parameters. They are not easy to train. So we know that OpenAI has trained their models, which is the GPT series of models. Meta has trained their own models, which are the LLaMA series. Then there is Gemini, there is Mistral — these large models which have been trained on data. These are the foundation models, these are sort of the base models. These are called pre-trained models. Now, if you were to go to ChatGPT and see how the interaction happens — LLMs as we said are text prediction models. They are trying to predict the next words in a sequence, but that’s not how ChatGPT works, right? It’s not like you’re giving it an incomplete sentence and it is completing that sentence. It’s actually responding to the instruction that you have given to it. Now, how does that happen? Because technically LLMs are just next word prediction models.</p><p class="zh">好。就像我们说过的，LLM 是在海量数据上训练出来的模型，数十亿参数、某些情况下数万亿参数。它们并不容易训练。所以我们知道 OpenAI 训练了自己的模型，就是 GPT 系列模型。Meta 训练了自己的模型，就是 LLaMA 系列。还有 Gemini、还有 Mistral——这些都是在数据上训练出来的大模型。这些就是基础模型，它们大致是底座模型，也叫预训练模型。现在，如果你去 ChatGPT 看看交互是怎么发生的——我们说过 LLM 是文本预测模型，它们在试图预测序列里的下几个词，但 ChatGPT 并不是那样工作的，对吧？不是你给它一个没写完的句子、它来补完这个句子。它实际上是在回应你给它的指令。那这是怎么发生的呢？因为从技术上讲，LLM 只是下一个词预测模型。</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">38:35</span></div><p class="en" title="点击显示 / 隐藏中文">So how that is done is through something called fine tuning, which is instruction fine tuning. So how that happens is that you have a data set in which you have instructions or prompts and examples of what the responses should be. And then there is a supervised learning process that happens so that your foundation model now starts generating responses in the format of the example data that you have provided. So these are fine-tuned models. So what you can also do is — if you have a very specific use case, for example complex things like medicine or law where the terminology is very specific — is that you can take a foundation model and fine tune it for your specific use case. So this is a choice that you can make. Do you want to take a foundation model for your RAG system?</p><p class="zh">而这是通过所谓的微调（fine tuning）来实现的，具体是指令微调。它的做法是你有一个数据集，里面有指令或提示，以及回答应该长什么样的例子。然后经过一个有监督的学习过程，让你这个基础模型开始按你提供的示例数据的格式来生成回答。这些就是微调后的模型。那么你还可以做的是——如果你有一个非常特定的用例，比如医学或法律这类术语非常专门的复杂领域——你可以拿一个基础模型，针对你的特定用例对它做微调。所以这是你可以做的一个选择：你的 RAG 系统是要拿一个基础模型来用吗？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">39:31</span></div><p class="en" title="点击显示 / 隐藏中文">Do you want to fine tune it with your own data? So that’s one way in which you can look at the generation component and the models. The other ways to look at also is whether you want a large model or a small model, whether you want to use a proprietary model — which is like OpenAI has not made their model public, so nobody knows what are the parameters of those models, but they provide it to you through an API. So the model is then managed by OpenAI. So that’s like a proprietary model. But there are also open-source models where everything is given to you, and you can host it on your system. So that’s like an open-source model that you can host on your system, or there are other providers that provide you with APIs for those open-source models. So that’s also a choice that you need to make. Do you want to go with a proprietary model, or do you want to take an open source model and use it the way you want to use it. So that’s sort of the decision making that you have to do in the generation component.</p><p class="zh">你要不要用自己的数据对它做微调？这是你观察生成组件和模型的一种角度。另外还可以从这些角度看：你要大模型还是小模型；你是要用专有模型——比如 OpenAI 没有公开他们的模型，所以没人知道那些模型的参数是什么，但他们通过 API 把模型提供给你，模型由 OpenAI 托管，那就属于专有模型。但也有开源模型，一切都交给你，你可以自己把它部署在自己的系统上。所以那就是你可以自己托管在系统上的开源模型，或者还有别的服务商为那些开源模型提供 API。所以你也需要做这个选择：你是要走专有模型，还是拿一个开源模型、按你想要的方式去用它。这就是你在生成组件这一块必须要做的决策。</p></div>
+<h2 class="qa-h" id="q15">Q15 · Open source or proprietary — how do you decide?<span class="zh-inline">问题 15 · 开源还是闭源专有？怎么决定？</span></h2>
+<div class="turn q"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">40:33</span></div><p class="en" title="点击显示 / 隐藏中文">How do you decide whether you want to go for open source versus a proprietary model? Is it a similar decision like as software developers we also go between — sometimes you have these open-source libraries versus something that you can actually buy a product? Like you can use a bunch of open-source libraries and build a product yourself, or just go and buy something and then use that to do your flow. How is that? Is it a very similar way that you would think as the decision making between a pre-trained model versus an open source?</p><p class="zh">你怎么决定是走开源还是走专有模型？是不是类似的决定——作为软件开发者，我们也会在两者之间权衡：有时是用这些开源库，还是干脆买一个现成的产品？比如你可以用一堆开源库自己搭一个产品，或者直接买一个东西、用别人的来做你的流程。这情况怎么样？在预训练模型和开源模型之间做决策，你的思路是不是非常相似？</p></div>
+<div class="turn"><div class="meta"><span class="who">Abhinav Kimothi</span><span class="role">Guest</span><span class="ts">41:00</span></div><p class="en" title="点击显示 / 隐藏中文">Yeah. I would think of it in a similar fashion. Whether you want to have that control of owning the entire thing, hosting that entire thing, or you want to outsource it to the provider, right? Like that is one way of looking at it, which is very similar to how you would make the decision for any software product that you’re developing. But there is another important aspect which is around data privacy. So if you are using a proprietary model, then the prompt along with — whatever you’re sending — goes to their servers, right? They are going to do the inferencing and send the response back to you. But if you are not comfortable with that and you want everything to be in your environment, then there is no other option but for you to host that model yourself. And that is only possible for open-source models. Another way is that if you really want to have control over fine tuning the model — because what happens in proprietary models is you just give them the data and they will do everything else, right? Like you give them the data that — this is the data that the model needs to be fine-tuned on — and then OpenAI providers will do that for you. But if you really want to sort of customize even the fine-tuning process of the model, then you need to do it in-house. So that’s where open-source models become important. So those are the two caveats that I will put apart from all the regular software application development decision making that you do.</p><p class="zh">对。我会用相似的方式来考虑。你是想拥有对整个东西的掌控、自己托管全部，还是想把它外包给服务商，对吧？这是一种看法，和你在开发任何软件产品时的决策方式非常相似。但还有另一个重要方面，是围绕数据隐私的。所以如果你用专有模型，那么提示以及你发送的一切都会去到他们的服务器，对吧？他们做推理，然后把回复发回给你。但如果你对此不放心、希望一切都在你自己的环境里，那你就别无选择，只能自己托管那个模型。而这只有开源模型才能做到。另一种情况是，如果你真的想掌控模型的微调——因为在专有模型里，你只是把数据交给他们，其他一切由他们来做，对吧？你把数据交给他们，告诉他们这是模型需要微调的数据，然后 OpenAI 这些服务商就替你做。但如果你真的想连模型的微调过程都能定制，那你就得在内部自己做。这就是开源模型变得重要的地方。所以在你平时做软件开发都要考虑的那些决策之外，我会额外强调这两点。</p></div>
+<div class="turn"><div class="meta"><span class="who">Priyanka Raghavan</span><span class="role">Host</span><span class="ts">42:31</span></div><p class="en" title="点击显示 / 隐藏中文">I think that’s a brilliant answer. I mean I’ve understood it because it’s the privacy angle as well as the fine-tuning angle is a very good rule of thumb I think for people who want to decide on using either.</p><p class="zh">我觉得这是个非常精彩的回答。我理解了，因为隐私角度和微调角度，我想对于那些要在两者之间做选择的人来说，是很好的判断准则。</p></div>
+
+<nav class="pager"><a class="prev" href="chapter-04.html">← 上一章</a><a class="center" href="index.html">返回目录</a><a class="next" href="chapter-06.html">下一章 →</a></nav>
+</main>
+<button id="modeBtn" title="切换显示模式">🌐</button>
+<div id="modeTip">仅英文 / 仅中文 / 中英对照</div>
+<script>
+(function(){
+  var KEY='bilingual-mode';
+  var modes=['en','zh','both'];
+  var labels={'en':'仅英文','zh':'仅中文','both':'中英对照'};
+  var mode=localStorage.getItem(KEY)||'both';
+  var toc=document.getElementById('toc');
+  var modeBtn=document.getElementById('modeBtn');
+
+  function applyMode(){
+    document.body.dataset.mode=mode;
+    modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
+    modeBtn.title='当前：'+labels[mode]+'，点击切换';
+    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+  }
+  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  document.addEventListener('click',function(e){
+    var en=e.target.closest('p.en');
+    if(!en)return;
+    var zh=en.nextElementSibling;
+    if(zh&&zh.classList.contains('zh')){
+      zh.classList.toggle('show');
+    }else{
+      // li 内的情形：.zh 在 li 内部
+      var z=en.parentElement.querySelector(':scope > .zh');
+      if(z)z.classList.toggle('show');
+    }
+  });
+  // 🌐 模式循环
+  modeBtn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    localStorage.setItem(KEY,mode);
+    applyMode();
+  });
+  // 目录折叠
+  var btn=document.getElementById('tocToggle');
+  btn.addEventListener('click',function(){
+    if(window.matchMedia('(max-width:900px)').matches){
+      toc.classList.toggle('show');
+      document.body.classList.toggle('toc-open');
+    }else{
+      toc.classList.toggle('hidden');
+    }
+  });
+  // 窄屏点击目录链接后自动收起抽屉
+  toc.addEventListener('click',function(e){
+    if(e.target.tagName==='A'&&window.matchMedia('(max-width:900px)').matches){
+      toc.classList.remove('show');
+      document.body.classList.remove('toc-open');
+    }
+  });
+  applyMode();
+})();
+</script>
+</body>
+</html>
