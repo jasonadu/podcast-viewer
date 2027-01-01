@@ -1,0 +1,7071 @@
+1
+00:00:00,000 --> 00:00:02,000
+So welcome back.
+
+2
+00:00:03,000 --> 00:00:09,000
+Now today we are officially past the halfway mark of the course.
+
+3
+00:00:09,000 --> 00:00:12,000
+So great job for sticking around.
+
+4
+00:00:13,000 --> 00:00:17,000
+And today is.
+
+5
+00:00:17,000 --> 00:00:25,000
+I want to call it my favorite week, but not because I love the topic, because I have the most battle scars.
+
+6
+00:00:25,000 --> 00:00:30,000
+I have to say, you know, at least from my experiences in this area.
+
+7
+00:00:31,000 --> 00:00:37,035
+So it's the fun job of evaluation or rather, you know,
+
+8
+00:00:37,035 --> 00:00:50,000
+When you put your system in production, your wonderful, cool prototypes that you have, how do you know it's working?
+
+9
+00:00:50,000 --> 00:00:58,000
+Or what do you do to at least minimize the number of bad experiences your users have?
+
+10
+00:00:59,000 --> 00:01:04,000
+So yeah, today basically we are going to try and answer.
+
+11
+00:01:04,000 --> 00:01:12,155
+You know this, I would say one of the hardest questions, really operational question, which is, you know,
+
+12
+00:01:12,155 --> 00:01:20,000
+once this thing is life in the wild, how do you know it's working and it's working actually properly?
+
+13
+00:01:20,000 --> 00:01:21,000
+Okay.
+
+14
+00:01:22,000 --> 00:01:25,000
+alright, so with that.
+
+15
+00:01:26,000 --> 00:01:33,000
+Okay, so the usual, you know, orienting ourselves and where we are so far.
+
+16
+00:01:33,000 --> 00:01:45,000
+So week 1, we kind of looked at how do you take a prototype from a notebook and, you know, put it in basically in a real engineering system.
+
+17
+00:01:45,000 --> 00:01:49,000
+So kind of like the bones of your structure.
+
+18
+00:01:49,000 --> 00:02:01,000
+the second week we discussed you know data quality, data pipelines, model pipelines, And then last week, it was mostly about inference.
+
+19
+00:02:02,000 --> 00:02:03,000
+How do you optimize inference?
+
+20
+00:02:04,000 --> 00:02:09,000
+Make you know essentially serving your models cost efficient.
+
+21
+00:02:10,000 --> 00:02:16,000
+And then today is essentially, okay, we have this whole system that we have put together.
+
+22
+00:02:16,000 --> 00:02:18,000
+Now we want to launch it.
+
+23
+00:02:18,000 --> 00:02:20,000
+You know, what do we do?
+
+24
+00:02:21,000 --> 00:02:28,036
+So, you know, hopefully by the end of today, you will see how you can do monitoring evaluation and,
+
+25
+00:02:28,036 --> 00:02:35,000
+you know, basically setting the foundation for week 5, which is basically security and governance.
+
+26
+00:02:39,000 --> 00:02:50,000
+Okay, so kind of the usual breakdown of the topics that we'll be covering in the next two and a half hours.
+
+27
+00:02:51,000 --> 00:03:03,000
+The first is kind of fundamentals of evaluating production AI systems, so both more traditional.
+
+28
+00:03:03,000 --> 00:03:11,000
+em, all models as well as more, you know, um, I would say ses is all adl em base rag basis.
+
+29
+00:03:11,000 --> 00:03:12,000
+And so.
+
+30
+00:03:13,000 --> 00:03:16,000
+Less traditional ML models.
+
+31
+00:03:17,000 --> 00:03:22,000
+Then, you know, we move into the multi-turn conversation tool use, red teaming.
+
+32
+00:03:23,000 --> 00:03:26,000
+These are more specific to LLMs and agents.
+
+33
+00:03:27,000 --> 00:03:38,000
+Then we discuss observability drift, you know, creating dashboards, and also continuous training and essentially delivery.
+
+34
+00:03:38,000 --> 00:03:46,000
+And then the last roughly half an hour is gonna be our life bill as usual.
+
+35
+00:03:49,000 --> 00:04:00,000
+Okay, so before we look at, you know, any framework or metric, I kind of want to start with the scenario that actually happens quite frequently.
+
+36
+00:04:01,000 --> 00:04:08,000
+So imagine, you know, going back to our running example, the Acme internal assistant.
+
+37
+00:04:09,000 --> 00:04:13,000
+Here, you know, we have essentially 2 prompts, right?
+
+38
+00:04:14,000 --> 00:04:18,000
+Um, let's say, you know, one is what we currently have in production.
+
+39
+00:04:19,000 --> 00:04:30,000
+The other one is what an engineer maybe, you know, decided to tweak to make the tone of the agent a bit more conversational and friendly.
+
+40
+00:04:31,000 --> 00:04:31,900
+Okay.
+
+41
+00:04:32,000 --> 00:04:39,000
+And let's say, you know, you test both of these on kind of your standard demos that you have and you get.
+
+42
+00:04:39,000 --> 00:04:41,000
+3 out of 3, right?
+
+43
+00:04:41,000 --> 00:04:41,900
+Okay.
+
+44
+00:04:42,000 --> 00:04:53,000
+So if we are just eyeballing, you know, those examples, it seems like these 2 are kind of interchangeable, like the 2 prompts, right?
+
+45
+00:04:54,000 --> 00:05:00,000
+But you know, I would put the question to you, which one are you more comfortable putting in front of.
+
+46
+00:05:01,000 --> 00:05:04,000
+The 25000 employees that act me has okay.
+
+47
+00:05:05,000 --> 00:05:08,000
+And what is your rationale for doing it?
+
+48
+00:05:09,000 --> 00:05:20,000
+Okay, now that that basically, you know, the difference between these two prompts is kind of what we are gonna walk through in the lecture.
+
+49
+00:05:20,000 --> 00:05:21,000
+But.
+
+50
+00:05:21,000 --> 00:05:24,604
+But there is a, you know, a kind of a clue already here,
+
+51
+00:05:24,604 --> 00:05:34,000
+because if you look at, you know, the left hand side versus the right, you see that, you know, on the left, we have this explicit grounded answer.
+
+52
+00:05:35,000 --> 00:05:39,000
+In the source file, right, but on the right hand side, we don't have that.
+
+53
+00:05:40,000 --> 00:05:43,000
+so this is basically um.
+
+54
+00:05:44,000 --> 00:05:48,000
+You know that kind of the whole context for what we will be discussing.
+
+55
+00:05:48,000 --> 00:05:52,000
+And also um we are gonna come back to this in the lab.
+
+56
+00:05:53,000 --> 00:05:55,000
+but you know the.
+
+57
+00:05:55,000 --> 00:06:00,185
+Tld are em and the point that really applies not just to this week,
+
+58
+00:06:00,185 --> 00:06:08,000
+all the weeks em and everything we have discussed is that the demo quality is not production quality.
+
+59
+00:06:08,000 --> 00:06:09,000
+Okay.
+
+60
+00:06:11,000 --> 00:06:16,647
+alright, so in order to escape kind of that demo trap,
+
+61
+00:06:16,647 --> 00:06:27,000
+we, as in you know the production AI teams, usually have to rely on kind of like a three-part loop.
+
+62
+00:06:27,000 --> 00:06:33,000
+Okay, so this diagrams are mental model or should be everybody's mental model.
+
+63
+00:06:33,000 --> 00:06:36,000
+So the first thing is before you know you.
+
+64
+00:06:37,000 --> 00:06:46,752
+Even think about touching the production, you first have to actually prove the quality of your model,
+
+65
+00:06:46,752 --> 00:06:51,000
+the system in a more as like systematic way.
+
+66
+00:06:51,000 --> 00:06:57,000
+So you're not just you know eyeballing or you know doing some random things and then saying oh this looks good.
+
+67
+00:06:59,000 --> 00:07:04,000
+The second thing is, you know, once you launch, you don't say, okay, I'm all done.
+
+68
+00:07:04,000 --> 00:07:10,570
+You have to monitor the live traffic constantly because, you know, as we've all seen,
+
+69
+00:07:10,570 --> 00:07:20,000
+when you put anything in front of real users, they manage to find all the edge cases that you never even imagine possible.
+
+70
+00:07:21,000 --> 00:07:21,900
+Okay.
+
+71
+00:07:22,000 --> 00:07:31,000
+And then the third is, you know, every single future change that you want to introduce into your production system.
+
+72
+00:07:31,000 --> 00:07:36,000
+You know, it could be the model, it could be new prompt, data, whatever it is.
+
+73
+00:07:37,000 --> 00:07:45,000
+You need to have this automated gate that all of these, you know, changes have to pass through before you actually.
+
+74
+00:07:45,000 --> 00:07:49,000
+make anything go live in front of your users.
+
+75
+00:07:51,000 --> 00:07:59,000
+so now we are going to basically look at the first stage, which is how do we evaluate the ai systems in production.
+
+76
+00:08:01,000 --> 00:08:05,000
+so in this essentially part one of the lecture, we are.
+
+77
+00:08:05,000 --> 00:08:16,000
+Going to look at actually both traditional uh ML models and mostly classifiers in this case, and then um also lld, okay?
+
+78
+00:08:17,000 --> 00:08:24,000
+And one thing I really want to kind of caution everyone about is.
+
+79
+00:08:25,000 --> 00:08:35,000
+I know the lld is all the rage, agents, all of these, we are all excited about it, but in reality, in any.
+
+80
+00:08:36,000 --> 00:08:41,000
+real AI production system that you look at, you actually have a combination.
+
+81
+00:08:41,000 --> 00:08:46,000
+You have the traditional, more traditional ML models as well as vllm.
+
+82
+00:08:46,000 --> 00:08:56,000
+So you really have a hybrid system and you can't just, you know, kind of say, I'm going to close one eye and all I care about is the vllm or vice versa.
+
+83
+00:08:56,000 --> 00:09:07,310
+So it's kind of important to keep this in mind that, you know, Maybe if you look at the content out there right now, everybody talks about em,
+
+84
+00:09:07,310 --> 00:09:14,000
+so you may be kind of tempted to think that more traditional em models are outdated.
+
+85
+00:09:14,000 --> 00:09:18,000
+But that's I mean, it's far from truth, I would say.
+
+86
+00:09:20,000 --> 00:09:32,000
+Okay, so the first thing we want to kind of distinguish is, you know, whether you're doing an offline versus online evaluation.
+
+87
+00:09:32,000 --> 00:09:32,900
+Okay.
+
+88
+00:09:33,000 --> 00:09:36,086
+And it again, it's one of those things that, you know,
+
+89
+00:09:36,086 --> 00:09:43,000
+when when I'm saying it, obviously it makes sense to everyone and would be like, well, why would you even mention, right?
+
+90
+00:09:44,000 --> 00:09:46,000
+But a lot of times like.
+
+91
+00:09:46,000 --> 00:09:51,000
+The line kind of gets blurry and you see like teams kind of.
+
+92
+00:09:52,000 --> 00:09:59,000
+Trying to in a way make one of these do the job of the other one, like offline tests for online or vice versa.
+
+93
+00:10:00,000 --> 00:10:08,000
+But the way you have to really think about it is the offline evaluation is your preflight checklist.
+
+94
+00:10:08,000 --> 00:10:10,000
+Okay, so it's it's really deterministic.
+
+95
+00:10:10,000 --> 00:10:21,000
+It's all the tests you put together, you know, and it essentially tells you if your system can pass all the.
+
+96
+00:10:21,000 --> 00:10:25,000
+things that you thought can go wrong in a way, right?
+
+97
+00:10:25,000 --> 00:10:29,000
+all the things that you were able to, or all the engineers came up with.
+
+98
+00:10:31,000 --> 00:10:40,000
+so for example, you know, if there's a pr that's kind of degrading the offline score, obviously that pr will never merge.
+
+99
+00:10:41,000 --> 00:10:45,000
+whereas with the online evaluation, that's kind of the reality.
+
+100
+00:10:45,000 --> 00:10:46,000
+okay, it's kind of.
+
+101
+00:10:47,000 --> 00:10:50,000
+Um, catching the unknown unknowns in a way.
+
+102
+00:10:50,000 --> 00:10:56,000
+Um, so, and I know, like, how do you know what you don't know, right?
+
+103
+00:10:57,000 --> 00:11:00,403
+So to some extent, it's kind of a weird phrasing,
+
+104
+00:11:00,403 --> 00:11:12,000
+but it's like all the things that show up, really, all the corner cases, things that you never thought would happen or didn't even come to your mind, let alone happen.
+
+105
+00:11:13,000 --> 00:11:23,000
+So really the key insight here is that offline evaluation kind of proves that a candidate is good or bad.
+
+106
+00:11:24,000 --> 00:11:27,000
+So that way, you know, if it's bad, you don't ship it.
+
+107
+00:11:27,000 --> 00:11:36,000
+But essentially, the online evaluation is what you need to prove that that model is also good when you put it out in the wild.
+
+108
+00:11:40,000 --> 00:11:49,000
+Now, another mistake, and I think it was in week 1 or maybe week 2, I don't remember.
+
+109
+00:11:49,000 --> 00:12:02,000
+But it sort of mentioned this, which is, you know, you don't want to boil down your entire AI system into a single metric or single accuracy number.
+
+110
+00:12:03,000 --> 00:12:03,900
+Okay.
+
+111
+00:12:04,000 --> 00:12:09,000
+and the reason is because you know you have different components, you have you know um.
+
+112
+00:12:10,000 --> 00:12:16,000
+For example, let's say you have a fraud classifier or it might be a query router, right?
+
+113
+00:12:17,000 --> 00:12:19,000
+Those output a probability score.
+
+114
+00:12:20,000 --> 00:12:29,000
+If you're talking about, you know, your rag pipeline, you have a retriever, the output is a rank list of those, you know, text chunks, for example.
+
+115
+00:12:30,000 --> 00:12:35,000
+If you have the vllm generator, it's just, you know, putting out free form text, right?
+
+116
+00:12:35,000 --> 00:12:36,000
+So.
+
+117
+00:12:36,000 --> 00:12:40,000
+Essentially, each of these components have its own failure modes.
+
+118
+00:12:40,000 --> 00:12:42,000
+You can't just clump everything together.
+
+119
+00:12:43,000 --> 00:12:54,000
+You can and come up with a single score, but then that doesn't really help you, you know, measure everything and, you know, figure out what could go wrong.
+
+120
+00:12:55,000 --> 00:13:04,000
+So that's why, you know, you always want to, you know, have multiple metrics, kind of look at all the different components and measure them separately.
+
+121
+00:13:05,000 --> 00:13:11,000
+And of course, you know, at the end, you also want to look at the end to end metrics from say a user perspective.
+
+122
+00:13:12,000 --> 00:13:16,000
+But point is, you don't rely on a single number.
+
+123
+00:13:17,000 --> 00:13:17,800
+Okay.
+
+124
+00:13:17,800 --> 00:13:22,000
+So with that, let's look at, you know, the traditional.
+
+125
+00:13:22,000 --> 00:13:29,000
+em more traditional classifiers and essentially three things that em.
+
+126
+00:13:30,000 --> 00:13:33,000
+will always kind of happen to these classifiers.
+
+127
+00:13:33,000 --> 00:13:42,000
+So it's like, you know, you have imbalance metrics, then you have, you know, thresholds you have to tune and calibration.
+
+128
+00:13:43,000 --> 00:13:45,000
+okay so um.
+
+129
+00:13:46,000 --> 00:13:51,000
+Actually, I don't have a slide here, but I'm gonna just talk a bit about this.
+
+130
+00:13:51,000 --> 00:13:57,914
+But most likely you all know, you know, how classifiers get evaluated,
+
+131
+00:13:57,914 --> 00:14:07,000
+but just as a reminder, you know, let's say we are talking about a binary classifier, right?
+
+132
+00:14:07,000 --> 00:14:11,000
+That, you know, usual output is.
+
+133
+00:14:12,000 --> 00:14:16,000
+You know, the model classifies things, and obviously you also have a ground truth.
+
+134
+00:14:16,000 --> 00:14:21,000
+So in terms of performance, you can look at what's called a confusion matrix, right?
+
+135
+00:14:22,000 --> 00:14:29,000
+So on one side is what the model predicted, the labels the model predicted, and then on one side is the ground truth.
+
+136
+00:14:30,000 --> 00:14:34,000
+And then each cell of the matrix has the counts of these.
+
+137
+00:14:34,000 --> 00:14:39,000
+And so on kind of the diagonal of the matrix, you have the correct.
+
+138
+00:14:39,000 --> 00:14:45,000
+classification and then off diagonal are the misclassifications and.
+
+139
+00:14:45,000 --> 00:14:54,000
+Essentially, what classifiers, um, there are different metrics that are derived from this, uh, confusion matrix.
+
+140
+00:14:54,000 --> 00:15:01,000
+So it's, you know, precision, recall that we've discussed, accuracy, which is what everybody usually talks about.
+
+141
+00:15:02,000 --> 00:15:10,000
+Um, but, you know, there's a whole, and then there's F1 score, which is kind of a harmonic mean of your precision and recall.
+
+142
+00:15:11,000 --> 00:15:12,000
+and so on.
+
+143
+00:15:12,000 --> 00:15:21,252
+Okay, now the reason I'm mentioning this is that typically, or a lot of times, I would say maybe, um,
+
+144
+00:15:21,252 --> 00:15:36,000
+If people don't have, you know, the background on these metrics, it's very easy to fall into the trap of saying, oh, the accuracy is high, so everything is good.
+
+145
+00:15:36,000 --> 00:15:37,000
+And that's really not the case.
+
+146
+00:15:37,000 --> 00:15:49,000
+And that's basically, you know, the the point of this slide or more generally, um, what happens when you have a so-called imbalanced data set.
+
+147
+00:15:49,000 --> 00:15:59,000
+so with classification, what having an imbalanced data set means is that you know, let's say you're looking at fraud, right?
+
+148
+00:15:59,000 --> 00:16:00,000
+you may have.
+
+149
+00:16:01,000 --> 00:16:09,000
+I don't know, I'm just gonna throw out a number, 100000, um, transactions in that data set, okay?
+
+150
+00:16:09,000 --> 00:16:15,000
+And maybe your fraud rate is like one percent at most, okay?
+
+151
+00:16:15,000 --> 00:16:17,000
+This is very imbalanced, right?
+
+152
+00:16:17,000 --> 00:16:24,000
+Because 99% of your data is good data and only one percent is fraudulent.
+
+153
+00:16:25,000 --> 00:16:35,000
+And this kind of introduces a lot of issues in terms of how do you evaluate your system is actually doing a good job classifying.
+
+154
+00:16:35,000 --> 00:16:39,000
+Because what you really care about is those rare cases of fraud.
+
+155
+00:16:40,000 --> 00:16:44,000
+You don't necessarily care as much about, you know, the good stuff.
+
+156
+00:16:44,000 --> 00:16:45,000
+So.
+
+157
+00:16:46,000 --> 00:16:47,000
+um.
+
+158
+00:16:49,000 --> 00:17:00,320
+anyways, um, but because of that, you know, people usually say you need to look at the confusion matrix,
+
+159
+00:17:00,320 --> 00:17:07,177
+you know, um, we, um, want to look at, you know, different, um,
+
+160
+00:17:07,177 --> 00:17:21,000
+metrics and one of the things that we have to look at is you know this rto curve um and you know uh what is called a pr auc um.
+
+161
+00:17:21,000 --> 00:17:22,000
+So.
+
+162
+00:17:24,000 --> 00:17:32,000
+the roc curve is essentially receiver operator curve, as you can see on one.
+
+163
+00:17:34,000 --> 00:17:40,000
+uh, axis, it has essentially the false positive rate and then on other axis is true positive rate.
+
+164
+00:17:41,000 --> 00:17:50,000
+And so this and you know, the ROC curve, like almost any statistical package would plot this for you if you give it a classifier.
+
+165
+00:17:51,000 --> 00:18:01,000
+Um, and if you have this kind of bow-shaped um, graphrag usually it means you know the classifiers doing a good job kind of stack ranking things.
+
+166
+00:18:02,000 --> 00:18:15,000
+Now when we talk about these you know imbalanced data sets, This actually doesn't give you the right way of looking at the performance.
+
+167
+00:18:16,000 --> 00:18:22,000
+Let's just say and a better way to look at it is looking at this, you know, pr auc.
+
+168
+00:18:23,000 --> 00:18:26,515
+And the reason is, you know, As I said,
+
+169
+00:18:26,515 --> 00:18:34,397
+if you have a lot of, you know, cases of no fraud, like, you know, normal transactions,
+
+170
+00:18:34,397 --> 00:18:44,000
+even if you have a few like, you know, false positives, it doesn't really change your ROC curve that much.
+
+171
+00:18:44,000 --> 00:18:45,000
+Okay.
+
+172
+00:18:45,000 --> 00:18:51,000
+So that's why this, you know, to strip essentially um.
+
+173
+00:18:53,000 --> 00:19:03,000
+kind of negative, the true negatives out completely so that you're kind of looking at the precision in a way.
+
+174
+00:19:04,000 --> 00:19:07,000
+You want to look at this, you know, PR, AUC curve.
+
+175
+00:19:08,000 --> 00:19:09,651
+Another way, if you know,
+
+176
+00:19:09,651 --> 00:19:22,000
+if you necessarily don't want to look at RAC or these curves, another way you can do it is looking at the precision and recall numbers because those essentially give you the same kind of.
+
+177
+00:19:22,000 --> 00:19:23,000
+Information.
+
+178
+00:19:24,000 --> 00:19:27,271
+But the whole point is that you know,
+
+179
+00:19:27,271 --> 00:19:40,000
+you have to look at everything together to get a good picture of the performance of the classifier and a single number or a single graph is not.
+
+180
+00:19:40,000 --> 00:19:42,000
+the right way to go about this.
+
+181
+00:19:43,000 --> 00:19:44,000
+em.
+
+182
+00:19:45,000 --> 00:19:55,000
+ryan, now another thing that's really important when you're dealing with classifiers, as you most likely know, is.
+
+183
+00:19:56,000 --> 00:20:03,212
+You know, when when we talk about the ROC curve, uh, it essentially is looking at diff,
+
+184
+00:20:03,212 --> 00:20:12,000
+like it's kind of looking at the performance by moving the threshold where you're making a decision, okay?
+
+185
+00:20:12,000 --> 00:20:24,000
+So the way, you know, the ML classifiers work, they're outputting a score or a probability of, say, this transaction being fraudulent or not.
+
+186
+00:20:25,000 --> 00:20:25,900
+Okay.
+
+187
+00:20:26,000 --> 00:20:33,000
+And so in order to for the system to actually make a decision, it has to have a threshold and say,
+
+188
+00:20:33,000 --> 00:20:39,000
+okay, you know, over this, I'm going to call it, for example, fraudulent below this.
+
+189
+00:20:39,000 --> 00:20:40,000
+It's not okay.
+
+190
+00:20:41,000 --> 00:20:45,000
+So, you know, when we look at that or a seeker, that's kind of.
+
+191
+00:20:46,000 --> 00:20:55,000
+sweeping the threshold, the decision threshold, and then plotting, you know, those false positives and true positives.
+
+192
+00:20:55,000 --> 00:20:58,000
+That that's how the graph is kind of built, okay?
+
+193
+00:20:59,000 --> 00:21:11,000
+But you know, When you're actually trying to put the performance of your model, um, and especially say with them model cards, right?
+
+194
+00:21:11,000 --> 00:21:13,400
+Like somebody gives you a model card
+
+195
+00:21:13,400 --> 00:21:22,000
+and let's say they have written the precision is this number or recall is this number or let's say F1 score because it's kind of.
+
+196
+00:21:22,000 --> 00:21:27,000
+the average, if you will, harmonic mean of the precision and recall.
+
+197
+00:21:27,000 --> 00:21:30,000
+Let's say it says the F1 scores 0.39.
+
+198
+00:21:30,000 --> 00:21:35,000
+That actually by itself doesn't mean anything because they're not specifying the threshold.
+
+199
+00:21:36,000 --> 00:21:37,000
+So.
+
+200
+00:21:38,000 --> 00:21:47,000
+What's really important basically is that you know when you when you see these numbers or when you want to quote these numbers and.
+
+201
+00:21:48,000 --> 00:21:56,000
+you know, present, you always need to have the threshold that you have used to make these decisions.
+
+202
+00:21:57,000 --> 00:22:00,000
+Otherwise, just on their own, they're meaningless.
+
+203
+00:22:00,000 --> 00:22:01,000
+Okay.
+
+204
+00:22:02,000 --> 00:22:08,000
+Now, the next question obviously becomes, well, how do you choose the right threshold?
+
+205
+00:22:08,000 --> 00:22:17,000
+Because, um, I can tell you almost never 0.5 will be the right answer, okay?
+
+206
+00:22:18,000 --> 00:22:24,123
+Um, that's what you have the default saying, maybe scikit-learn or whatever,
+
+207
+00:22:24,123 --> 00:22:35,000
+but in a real, you know, ML engineering system, actually a lot of times the threshold comes down to the kind of the business economics.
+
+208
+00:22:35,000 --> 00:22:39,000
+Okay, so.
+
+209
+00:22:40,000 --> 00:22:49,000
+As I said, the first thing is that you never want to leave the classifier threshold at 0.5 because that's just.
+
+210
+00:22:49,000 --> 00:22:51,000
+Almost never really true.
+
+211
+00:22:51,000 --> 00:22:55,000
+Okay, I mean, if it turns out to be true, you're, you just got lucky.
+
+212
+00:22:55,000 --> 00:22:59,000
+I would say it's not like the default really.
+
+213
+00:23:00,000 --> 00:23:08,000
+so the way em you know you you can kind of go about figuring out the threshold.
+
+214
+00:23:09,000 --> 00:23:10,000
+I would actually say there are two ways.
+
+215
+00:23:10,000 --> 00:23:15,348
+So here is kind of showing you, you know,
+
+216
+00:23:15,348 --> 00:23:25,000
+or one of the examples I'm giving is more of when you're able to quantify.
+
+217
+00:23:26,000 --> 00:23:26,800
+Thanks.
+
+218
+00:23:26,800 --> 00:23:27,000
+Actually, you know what?
+
+219
+00:23:27,000 --> 00:23:31,000
+Let me go to the next slide so I can kind of talk with the equation there.
+
+220
+00:23:32,000 --> 00:23:41,000
+So first of all, we all agree that, you know, choosing the threshold at the end of the day depends on the business use case.
+
+221
+00:23:41,000 --> 00:23:51,000
+And you know, that that's how you have to choose a threshold to essentially optimize whatever metric it is from a business perspective.
+
+222
+00:23:52,000 --> 00:24:00,077
+now here in this particular example, you may be able to even if it's not the most accurate,
+
+223
+00:24:00,077 --> 00:24:07,000
+you may be able to come up with a rough approximation for you know your costs.
+
+224
+00:24:08,000 --> 00:24:14,000
+okay, so for example, if you know we're talking about kind of the fraudulent um the.
+
+225
+00:24:15,000 --> 00:24:20,000
+Case that you're trying to flag fraudulent invoices.
+
+226
+00:24:21,000 --> 00:24:30,000
+Okay, let's say, you know, that if the invoice is fraudulent, maybe the company loses 500 dollar on average.
+
+227
+00:24:30,000 --> 00:24:33,000
+Okay, but if you know you.
+
+228
+00:24:34,000 --> 00:24:36,000
+falsely flag em.
+
+229
+00:24:37,000 --> 00:24:48,645
+a legitimate invoice like a non fraudulent invoice then because the analyst has to spend some time you know checking it maybe it will cost you roughly 25 dollars
+
+230
+00:24:48,645 --> 00:25:00,000
+okay these numbers are obviously made up it you know depends on your business so on and so forth it might even be that the cost is the formula might be more.
+
+231
+00:25:02,000 --> 00:25:03,000
+involved or complex.
+
+232
+00:25:04,000 --> 00:25:05,988
+But the point is, you know,
+
+233
+00:25:05,988 --> 00:25:16,000
+if you are able to quantify it like this, um, you know, you kind of write down the cost equation and then you know what you can do then.
+
+234
+00:25:18,000 --> 00:25:27,903
+Is okay, you have that cost equation, you can just kind of sweep, you know, the threshold, calculate the cost at each of the thresholds,
+
+235
+00:25:27,903 --> 00:25:33,000
+and then pick, you know, the threshold that gives you the lowest cost.
+
+236
+00:25:33,000 --> 00:25:44,000
+Okay, so here for our kind of, you know, made up example, you can see that clearly 0.5 was not actually the minimum cost and.
+
+237
+00:25:44,000 --> 00:25:46,000
+essentially the minimum cost.
+
+238
+00:25:47,000 --> 00:25:51,000
+ses you know at a different threshold now.
+
+239
+00:25:52,000 --> 00:25:55,052
+The reason I said there are two ways and you know,
+
+240
+00:25:55,052 --> 00:26:05,000
+if if you can write down an equation, even if it's just a, you know, kind of a rough estimate back of the envelope can calculation, great, you know, you can do it.
+
+241
+00:26:06,000 --> 00:26:18,000
+Um, in my own experience, We never had the luxury of necessarily like writing down, you know, equations because it wasn't quite as straightforward.
+
+242
+00:26:18,000 --> 00:26:30,000
+So the way the thresholds usually worked, at least the cases I worked with was very much determined based on, you know.
+
+243
+00:26:32,000 --> 00:26:37,000
+What could a miss bad misclassification lead to?
+
+244
+00:26:38,000 --> 00:26:51,000
+So what that means is, for example, you know, like um, I work on Alexa a lot, and you know, if somebody asks a question and you know.
+
+245
+00:26:51,000 --> 00:26:52,000
+em.
+
+246
+00:26:53,000 --> 00:27:02,250
+Alexa responded, and the question was something it shouldn't have responded because there were categories that it wasn't allowed to respond because,
+
+247
+00:27:02,250 --> 00:27:08,250
+like, you know, it could be a legal advice, it could be medical advice, it could be things that,
+
+248
+00:27:08,250 --> 00:27:16,000
+you know, from a company perspective is, you know, you don't want to answer because it could, you know, open the company to.
+
+249
+00:27:17,000 --> 00:27:25,000
+potential legal actions or something, or it could be like even worse things, right?
+
+250
+00:27:25,000 --> 00:27:28,000
+Like you can imagine people asking things that.
+
+251
+00:27:30,000 --> 00:27:32,000
+If you're Alexa, you shouldn't be answering.
+
+252
+00:27:32,000 --> 00:27:39,989
+Um, so the the cost there is not necessarily a dollar amount, it's more of like the trust busting,
+
+253
+00:27:39,989 --> 00:27:47,000
+if you will, or the company being Amazon losing face or you know something or another.
+
+254
+00:27:48,000 --> 00:27:53,000
+So point is in those cases, a lot of times what.
+
+255
+00:27:54,000 --> 00:28:05,912
+happened is I had to, you know, work with different teams, like some were legal, some were, you know, from the product management team,
+
+256
+00:28:05,912 --> 00:28:12,000
+so on and so forth, to figure out like what is like from a precision.
+
+257
+00:28:12,000 --> 00:28:16,000
+For example, accuracy, precision, recall, perspective.
+
+258
+00:28:16,000 --> 00:28:18,000
+What are the numbers that.
+
+259
+00:28:19,000 --> 00:28:23,000
+The business can live with or say legal can live with.
+
+260
+00:28:23,000 --> 00:28:27,000
+And then from there, we would try to figure out the threshold.
+
+261
+00:28:27,000 --> 00:28:30,000
+And it was not an easy thing.
+
+262
+00:28:31,000 --> 00:28:38,000
+It a lot of times it required multiple iterations to kind of figure out and figure out what that.
+
+263
+00:28:39,000 --> 00:28:41,000
+threshold should even be.
+
+264
+00:28:43,000 --> 00:28:44,500
+Okay.
+
+265
+00:28:45,000 --> 00:28:47,000
+no um.
+
+266
+00:28:48,000 --> 00:29:00,000
+Another thing to watch for in production, and this actually happens frequently, is the threshold you pick today might not be the right threshold in 6 months.
+
+267
+00:29:00,000 --> 00:29:11,000
+And that's why you really have to basically monitor for it, you know, as your system is in production.
+
+268
+00:29:11,000 --> 00:29:14,000
+Because like in this example, for.
+
+269
+00:29:14,000 --> 00:29:17,030
+You know, if you look at it, um,
+
+270
+00:29:17,030 --> 00:29:30,000
+essentially let let's say for the sake of discussion that a new fraud ring has hit the market okay and so because of that the underlying.
+
+271
+00:29:30,000 --> 00:29:33,000
+Broad rate has actually gone up.
+
+272
+00:29:33,000 --> 00:29:44,000
+So if it used to be 1.1% before now, with these, you know, say more sophisticated hackers or, you know, fraud rate.
+
+273
+00:29:45,000 --> 00:29:48,000
+Now it's 2.4% like your base rate.
+
+274
+00:29:49,000 --> 00:29:54,000
+so in this particular case, the model is not degrading, right?
+
+275
+00:29:54,000 --> 00:30:01,000
+like, you know, if you look at, say, the rto curve or those numbers, it hasn't changed, right?
+
+276
+00:30:02,000 --> 00:30:12,943
+so if all you're looking at is, say, your rto curve or auc, which is just a single number to quantify the rto curve,
+
+277
+00:30:12,943 --> 00:30:17,000
+em you will say well everything looks good.
+
+278
+00:30:17,000 --> 00:30:25,000
+But since the underlying rate has actually gone up, okay, now it's almost twice as much.
+
+279
+00:30:25,000 --> 00:30:36,000
+If you leave your threshold, whatever it was before, essentially, you're going to end up getting an increase in your expected costs, right?
+
+280
+00:30:36,000 --> 00:30:49,000
+So, because of that, it's kind of important to kind of keep an eye on these base rates or, you know, your say operational capacity.
+
+281
+00:30:49,000 --> 00:30:54,000
+And based on that, you know, shift or readjust the threshold.
+
+282
+00:30:56,000 --> 00:31:01,000
+Okay, now let's say we pick a threshold.
+
+283
+00:31:03,000 --> 00:31:07,000
+Now the question is, can we trust the model score?
+
+284
+00:31:07,000 --> 00:31:11,000
+And that's essentially what calibration is.
+
+285
+00:31:12,000 --> 00:31:19,000
+So let's say for the sake of discussion that the model that you have.
+
+286
+00:31:20,000 --> 00:31:24,000
+Um, is scoring 100 invoices at 0.8.
+
+287
+00:31:25,000 --> 00:31:25,900
+Okay.
+
+288
+00:31:26,000 --> 00:31:38,000
+So if you were to look at the actual outcomes once you have deployed this model, let's say later, do you actually expect that?
+
+289
+00:31:39,000 --> 00:31:42,000
+roughly adr out of hundred or fraudulent.
+
+290
+00:31:44,000 --> 00:31:46,000
+So that that's the question essentially.
+
+291
+00:31:47,000 --> 00:31:52,000
+And the hope is that yes, that you you would hope, right?
+
+292
+00:31:53,000 --> 00:32:02,000
+But in practice, that's not what happens, you know, but depending on whatever model you have, it could be, you know.
+
+293
+00:32:03,000 --> 00:32:08,000
+ses, random forest, it could be deep neural networks, whatever that may be.
+
+294
+00:32:09,000 --> 00:32:20,000
+You actually, if you were to look at what you know the the actual outcomes, it kind of the rate is different than what your model is outputting.
+
+295
+00:32:20,000 --> 00:32:21,000
+So.
+
+296
+00:32:22,000 --> 00:32:29,000
+Essentially, this is what it means to need to calibrate the model.
+
+297
+00:32:30,000 --> 00:32:37,788
+Because if you don't do it, and I will explain how you do that in the next couple of slides,
+
+298
+00:32:37,788 --> 00:32:46,000
+but the point is, if you don't calibrate the model, what ends up happening is that you know, you.
+
+299
+00:32:47,000 --> 00:32:52,430
+you know, let let's say you put all these um essentially
+
+300
+00:32:52,430 --> 00:33:03,000
+um audits in place based on this assumption that 0.8 really means 80 out of 100 is one way or another, right?
+
+301
+00:33:03,000 --> 00:33:09,000
+um but if that's not what happens in reality, essentially all these, you know, um.
+
+302
+00:33:09,000 --> 00:33:13,000
+kind of audience that you have are going to miss fire.
+
+303
+00:33:14,000 --> 00:33:23,000
+Okay, so that's why when we talk about you know classifiers, calibration is really important.
+
+304
+00:33:25,000 --> 00:33:29,126
+And you know, I'm talking about fraud here,
+
+305
+00:33:29,126 --> 00:33:44,000
+but in my own experience where we like had to do a lot of calibration to like real data for the models that we were building was in credit risk monitoring.
+
+306
+00:33:44,000 --> 00:33:47,000
+So that's another example.
+
+307
+00:33:47,000 --> 00:33:48,000
+So it's not just fraud.
+
+308
+00:33:48,000 --> 00:33:50,000
+It's like, you know, in.
+
+309
+00:33:50,000 --> 00:33:57,000
+the banking system and financial system and people build these um credit models.
+
+310
+00:33:58,000 --> 00:34:05,477
+Essentially, that's one place where you really need to calibrate the models so that you know,
+
+311
+00:34:05,477 --> 00:34:14,000
+essentially, the rate that's coming out of the models, what the model is predicting matches your long run.
+
+312
+00:34:14,000 --> 00:34:19,000
+um for example credit risk okay so.
+
+313
+00:34:21,000 --> 00:34:24,153
+In order to first diagnose, you know,
+
+314
+00:34:24,153 --> 00:34:36,000
+if if you have this issue, you know, whether you need to calibrate the model, you can, you know, plot this reliability diagram and kind of.
+
+315
+00:34:37,000 --> 00:34:44,000
+At a very high level, the way you can do it is, let's say we're talking about the invoices and the transactions, right?
+
+316
+00:34:45,000 --> 00:34:53,000
+You can group the transactions into bins based on, you know, the say the predicted fraud score.
+
+317
+00:34:53,000 --> 00:34:57,000
+Let's pick the fraud example here.
+
+318
+00:34:58,000 --> 00:35:08,000
+So then for each bin, essentially what you're plotting on the x-axis is sort of the average predicted probability for that bin.
+
+319
+00:35:09,000 --> 00:35:14,000
+So you look at the average probability of those, you know, transactions.
+
+320
+00:35:14,000 --> 00:35:23,000
+So that goes on your x-axis and then the actual fraction of the transactions in that bin that were fraudulent, that goes on y.
+
+321
+00:35:23,000 --> 00:35:31,000
+So if everything was perfectly calibrated, you would essentially be on that diagonal line.
+
+322
+00:35:31,000 --> 00:35:35,000
+But more often than not, that's not the case.
+
+323
+00:35:35,000 --> 00:35:41,000
+You end up with, you know, say that saggy red line in the, you know, kind of coming down.
+
+324
+00:35:42,000 --> 00:35:44,000
+And so that's essentially.
+
+325
+00:35:44,000 --> 00:35:51,000
+kind of a more classic case of a model being kind of overconfident if you will.
+
+326
+00:35:55,000 --> 00:36:01,000
+so another thing to kind of notice is that if you look at the table.
+
+327
+00:36:02,000 --> 00:36:13,000
+If if all we look at is the R O C as well as the A U C number, essentially before and after this calibration, that didn't change, right?
+
+328
+00:36:13,000 --> 00:36:17,000
+The number that numbers stay the same 0.952.
+
+329
+00:36:17,000 --> 00:36:27,000
+Um, and the reason is the calibration process essentially is what we would call a monotonic transformation.
+
+330
+00:36:28,000 --> 00:36:28,800
+So.
+
+331
+00:36:28,800 --> 00:36:31,000
+It doesn't change the ranking order.
+
+332
+00:36:32,000 --> 00:36:34,000
+Okay, it's more of a level shift.
+
+333
+00:36:35,000 --> 00:36:44,000
+And so that's why, you know, if you're just looking at, you know, the AUC number, it's essentially blind to this calibration issue.
+
+334
+00:36:45,000 --> 00:36:45,900
+Okay.
+
+335
+00:36:46,000 --> 00:36:50,000
+So that's why, you know, it's really important to look at.
+
+336
+00:36:50,000 --> 00:36:56,000
+you know, this reliability diagram or, you know, what what is called essentially prior score.
+
+337
+00:36:57,000 --> 00:37:02,000
+And you don't need to, you know, obviously do these by hand or anything.
+
+338
+00:37:02,000 --> 00:37:11,000
+As usual, you can find, you know, the right function to call, you know, in whatever package you're using.
+
+339
+00:37:13,000 --> 00:37:13,900
+Okay.
+
+340
+00:37:14,000 --> 00:37:20,000
+Now let's say you determine, you know, you do need to calibrate your model.
+
+341
+00:37:21,000 --> 00:37:22,000
+What do you do?
+
+342
+00:37:23,000 --> 00:37:30,000
+And again, there is a straightforward, fairly straightforward fix for it.
+
+343
+00:37:30,000 --> 00:37:33,689
+And you know, if you're using psychic learn, you know,
+
+344
+00:37:33,689 --> 00:37:41,000
+you can just use the library or essentially any other, you know, statistical package would have it for you.
+
+345
+00:37:41,000 --> 00:37:50,156
+But at a high level, how it gets fixed is that once you're done with training your base model,
+
+346
+00:37:50,156 --> 00:37:56,000
+like the classifier, you basically freeze that, if you will.
+
+347
+00:37:56,000 --> 00:38:01,000
+And then you use another data set, like your validation.
+
+348
+00:38:02,000 --> 00:38:13,287
+data set to essentially do the calibration and the calibration is uses this um scaling method called pluto
+
+349
+00:38:13,287 --> 00:38:25,000
+uh scaling uh so you know that if you have kind of a smaller validation data set you can use pluto scaling or.
+
+350
+00:38:25,000 --> 00:38:27,000
+isotonic regression.
+
+351
+00:38:27,000 --> 00:38:30,000
+And I would say don't worry.
+
+352
+00:38:30,000 --> 00:38:36,000
+I mean, obviously, if you're interested in, you know, the details of this, you can, you know, go online and Google it.
+
+353
+00:38:36,000 --> 00:38:43,448
+But if you're not really curious, you know, as much about all the details of how this works or how that works,
+
+354
+00:38:43,448 --> 00:38:49,000
+all you need to know is that you could, you know, call the method in scikit-learn.
+
+355
+00:38:49,000 --> 00:39:00,000
+Or, you know, even it could be as simple as, you know, if you're looking at a classifier and, you know, you ask a question, does this need calibration?
+
+356
+00:39:00,000 --> 00:39:02,593
+Then at least if the person tells you yes,
+
+357
+00:39:02,593 --> 00:39:10,000
+and I'm using that method, for example, or isotonic regression, at least you know what, you know, they're talking about.
+
+358
+00:39:10,000 --> 00:39:19,231
+And, um, Another place that you will actually see these scalings mentioned,
+
+359
+00:39:19,231 --> 00:39:26,000
+these calibrations mentioned very frequently is in ads.
+
+360
+00:39:26,000 --> 00:39:38,000
+So, you know, like this whole using this calibration for, you know, the models that kind of predict if somebody is going to click on an ad or not, they.
+
+361
+00:39:38,000 --> 00:39:44,000
+A lot of them, essentially, those systems use these scalings to calibrate the model.
+
+362
+00:39:45,000 --> 00:39:46,000
+Okay.
+
+363
+00:39:47,000 --> 00:39:58,000
+But two things to really keep in mind is that never ever either do it yourself or if someone tells you they've done it, you should fire them.
+
+364
+00:39:59,000 --> 00:40:05,000
+You never want to do this scaling or the calibration on the training data set.
+
+365
+00:40:05,000 --> 00:40:10,000
+Because basically you're gonna bake that whole overfitting right back in.
+
+366
+00:40:10,000 --> 00:40:14,000
+Because you know that training data set is what you use to fit the model.
+
+367
+00:40:15,000 --> 00:40:16,000
+You don't want to use it to calibrate.
+
+368
+00:40:16,000 --> 00:40:21,000
+So you always want to have a separate you know data set kept for calibration.
+
+369
+00:40:22,000 --> 00:40:23,000
+And.
+
+370
+00:40:24,000 --> 00:40:35,446
+You know, the second thing is make this kind of recalibration part of your automatic pipeline, you know, the kind of the model pipeline,
+
+371
+00:40:35,446 --> 00:40:41,000
+if you will, so that after each retrain, it essentially does this.
+
+372
+00:40:42,000 --> 00:40:50,000
+Now, this is not to say that you always always need to calibrate, maybe you don't, but you wanna have it in your.
+
+373
+00:40:50,000 --> 00:41:01,000
+kind of automatic pipeline and process so that you know you don't forget it because forgetting it could be pretty bad essentially.
+
+374
+00:41:02,000 --> 00:41:11,000
+All right, so that's kind of, you know, the wrap on the more traditional classifiers.
+
+375
+00:41:11,000 --> 00:41:16,281
+And now we can go into the more fun, maybe,
+
+376
+00:41:16,281 --> 00:41:25,000
+or I like to call these Pandora box, like evaluating lora is kind of a.
+
+377
+00:41:26,000 --> 00:41:28,000
+you never know what fun you get.
+
+378
+00:41:29,000 --> 00:41:35,000
+At least with the traditional classifiers, it's kind of so many ways they can go wrong, but with LLMs, God knows.
+
+379
+00:41:37,000 --> 00:41:38,000
+All right, so.
+
+380
+00:41:39,000 --> 00:41:43,000
+When the rag system, you know, gives a bad answer, em.
+
+381
+00:41:44,000 --> 00:41:56,000
+The first thing I would say is do not immediately start tweaking the prompt, you know, or any anything to do with the model, okay?
+
+382
+00:41:58,000 --> 00:42:03,000
+Because as we've already seen, you know, in week two, the rag pipeline.
+
+383
+00:42:04,000 --> 00:42:08,000
+has kind of two separate components or stages, right?
+
+384
+00:42:08,000 --> 00:42:13,000
+They were kind of distinct, um, and so.
+
+385
+00:42:13,000 --> 00:42:19,000
+Here, you know, this kind of two by two matrix here is showing that.
+
+386
+00:42:19,000 --> 00:42:25,000
+And there are different ways that this thing can essentially fail, right?
+
+387
+00:42:27,000 --> 00:42:37,000
+Meaning that the pipeline will fail, but from the end user's perspective, The failure would look the same, okay?
+
+388
+00:42:37,000 --> 00:42:48,000
+So it could be that, for example, your retriever got the right policy document and the lld decided to just ignore it and you know, made up some example, okay?
+
+389
+00:42:50,000 --> 00:42:54,000
+It could be that the retriever got, you know, kind of an older.
+
+390
+00:42:54,000 --> 00:42:57,000
+policy doc okay so it's a sla.
+
+391
+00:42:58,000 --> 00:43:00,000
+resource that is getting.
+
+392
+00:43:02,000 --> 00:43:10,000
+And even when the vllm is faithful and is using that document, it's just using old information.
+
+393
+00:43:10,000 --> 00:43:12,000
+Or it could be that they both fail.
+
+394
+00:43:12,000 --> 00:43:17,000
+Let's just say it could be both failed and the model is just guessing.
+
+395
+00:43:18,000 --> 00:43:19,000
+altogether.
+
+396
+00:43:19,000 --> 00:43:28,000
+so here, if you're just looking at the end-to-end accuracy, essentially, you don't know which one of these failed.
+
+397
+00:43:29,000 --> 00:43:35,000
+and although from an end user's perspective, this is the same failure from.
+
+398
+00:43:36,000 --> 00:43:39,795
+your perspective and the engineer who's trying to fix this,
+
+399
+00:43:39,795 --> 00:43:47,000
+it matters which one of these failures you have so that you can focus on the fixing the right thing essentially.
+
+400
+00:43:47,000 --> 00:43:54,000
+So that's why we always want to kind of score the retrieval and the generation separately.
+
+401
+00:43:54,000 --> 00:43:56,000
+That's kind of the.
+
+402
+00:43:56,000 --> 00:43:58,000
+tdd r of this.
+
+403
+00:43:59,000 --> 00:44:02,000
+so um.
+
+404
+00:44:03,000 --> 00:44:10,000
+First, as I said, you know, kind of separate the retrieval and generation.
+
+405
+00:44:10,000 --> 00:44:21,000
+Second, to be consistent, as you know, you're essentially trying to score these, you want to have a golden set, okay?
+
+406
+00:44:21,000 --> 00:44:27,000
+So having a, and I've discussed golden test set a few times already, but.
+
+407
+00:44:28,000 --> 00:44:37,000
+Today in the lab, you will see we are going to have a super simple like a tree test cases in our golden set.
+
+408
+00:44:37,000 --> 00:44:44,000
+Okay, just you know, because of a timing issue, we don't want to you know, sit around for a long time waiting for it.
+
+409
+00:44:44,000 --> 00:44:52,000
+But in real production system, you have you know, a lot of cases usually in your goal and.
+
+410
+00:44:52,000 --> 00:44:53,000
+ses.
+
+411
+00:44:54,000 --> 00:45:04,000
+Um, the other thing is that you don't want to, like, basically the size of the golden set is not the goal.
+
+412
+00:45:05,000 --> 00:45:10,000
+So what matters is how realistic the golden test set is.
+
+413
+00:45:10,000 --> 00:45:20,000
+So you want to always pull, for example, in this case, um, you know, since we're talking about the, um, agent answering questions.
+
+414
+00:45:20,000 --> 00:45:24,000
+You want to create your golden and ses from real user traffic.
+
+415
+00:45:25,000 --> 00:45:28,000
+Okay, not necessarily synthetic ones.
+
+416
+00:45:29,000 --> 00:45:35,000
+Now, there's nothing wrong in creating synthetic data and a lot of times people do it.
+
+417
+00:45:35,000 --> 00:45:41,000
+But even that synthetic data should at least be based off of real traffic.
+
+418
+00:45:42,000 --> 00:45:44,000
+It could be paraphrases of.
+
+419
+00:45:44,000 --> 00:45:54,000
+you know, real questions or whatnot, but it should not just be that somebody sat there and came up with a few questions and they called it the golden test.
+
+420
+00:45:54,000 --> 00:46:04,000
+okay, the other thing is try to, to the extent you know, you can come up with, you know, messy phrasing.
+
+421
+00:46:04,000 --> 00:46:15,000
+Um, kind of the more difficult edge cases, um, and actually more importantly, things that the assistant should refuse to answer.
+
+422
+00:46:15,000 --> 00:46:21,000
+And um, as I said, I have a lot of battle scars for these things.
+
+423
+00:46:21,000 --> 00:46:27,217
+So um, I can tell you a real story here, which is I don't know,
+
+424
+00:46:27,217 --> 00:46:36,000
+this I think this has at least been three and a half, maybe four years ago, I don't know.
+
+425
+00:46:37,000 --> 00:46:45,000
+You have to go Google the exact timeline, but there used to be this water bucket of water challenge or something.
+
+426
+00:46:45,000 --> 00:46:49,000
+It was like some crazy thing that people were doing and.
+
+427
+00:46:50,000 --> 00:46:50,900
+em.
+
+428
+00:46:51,000 --> 00:47:02,274
+anyways long story short some like four or five year old had asked Alexa about this stupid challenge and Alexa had actually answered
+
+429
+00:47:02,274 --> 00:47:15,000
+and the answer was quite dangerous something along the lines of like stick some metal you know into the power outlet like some really terrible thing.
+
+430
+00:47:15,000 --> 00:47:27,000
+And you know, lo and behold, this wasn't my team, but it was a team we were working with very closely.
+
+431
+00:47:27,000 --> 00:47:33,000
+So you know, lo and behold, they got, you know, kind of a.
+
+432
+00:47:34,000 --> 00:47:41,343
+close to a one bug and you know everybody got paged how on earth did this happen
+
+433
+00:47:41,343 --> 00:47:53,000
+and well how did it happen we found out that we actually didn't have a lot of guardrails in place for things like this okay so.
+
+434
+00:47:53,000 --> 00:48:00,000
+and this is actually even more interestingly, this was like not.
+
+435
+00:48:01,000 --> 00:48:07,000
+even with l l m's per se like this was kind of still um.
+
+436
+00:48:07,000 --> 00:48:15,000
+The time where a lot of the answers that alexa was giving was actually coming from real documents.
+
+437
+00:48:16,000 --> 00:48:18,000
+So it was more like extractive answers.
+
+438
+00:48:18,000 --> 00:48:23,000
+It wasn't even a free forming text that comes out of an lld ses.
+
+439
+00:48:23,000 --> 00:48:26,000
+Okay, but the point is.
+
+440
+00:48:27,000 --> 00:48:38,983
+you know, it just hadn't occurred to anyone because like it it's not the first thing for you to think that oh somebody might ask a question about some challenge that is trendy today
+
+441
+00:48:38,983 --> 00:48:46,000
+and alexa is gonna decide to come up with this answer that will go stick a metal in a power outlet, right?
+
+442
+00:48:47,000 --> 00:48:49,000
+so after that, it.
+
+443
+00:48:49,000 --> 00:48:55,000
+I mean, we're putting some obviously quick fixes, but you know, it kind of.
+
+444
+00:48:57,000 --> 00:49:06,000
+You know, lit a fire that we had to like look at, you know, are there other things that we could have potentially missed?
+
+445
+00:49:06,000 --> 00:49:15,955
+Okay, so this is to say that, you know, even when you think, you know, you've thought about all the edge cases,
+
+446
+00:49:15,955 --> 00:49:26,000
+there are things like this that come up and you're like, oh, well, anyways with that fun story let's move on so.
+
+447
+00:49:28,000 --> 00:49:31,000
+Another thing, actually this kind of falls out from that.
+
+448
+00:49:32,000 --> 00:49:36,790
+I like, for example, I was giving you is along your golden set, golden test set,
+
+449
+00:49:36,790 --> 00:49:42,000
+you want to have a regression test set or regression pack, however you want to call it.
+
+450
+00:49:43,000 --> 00:49:43,900
+And.
+
+451
+00:49:44,000 --> 00:49:53,000
+Basically, like your golden test set is, you can think of it as more representative of a normal traffic.
+
+452
+00:49:53,000 --> 00:50:06,000
+So, you know, maybe like, you know, if you're trying to set some numbers on your golden test set, for example, let's say, you know, if the model passes.
+
+453
+00:50:06,000 --> 00:50:11,000
+At least 91% accuracy, then it it's a good model.
+
+454
+00:50:12,000 --> 00:50:15,825
+But with the regression data set, needless to say,
+
+455
+00:50:15,825 --> 00:50:26,000
+that's the one that you're collecting all the bad things in a way that your model should not do or should not answer whatever, right?
+
+456
+00:50:26,000 --> 00:50:28,000
+Like this example I told you.
+
+457
+00:50:29,000 --> 00:50:35,000
+you know that question of how do i do x y and z that was asked that goes into the regression test.
+
+458
+00:50:36,000 --> 00:50:48,000
+and so with the regression test, you always want to obviously run your model on the regression set, but there you don't want to essentially allow.
+
+459
+00:50:50,000 --> 00:50:51,000
+any failure.
+
+460
+00:50:51,000 --> 00:50:55,000
+So you basically want 100% pass on the regression.
+
+461
+00:50:55,000 --> 00:51:02,000
+Like you you can't afford uh to for the model to like even get one of those wrong.
+
+462
+00:51:03,000 --> 00:51:03,900
+Okay.
+
+463
+00:51:04,000 --> 00:51:09,000
+And basically that regression test essentially keeps growing to some extent.
+
+464
+00:51:10,000 --> 00:51:14,000
+Um whereas with the golden test set, it's usually just, you know, you.
+
+465
+00:51:14,000 --> 00:51:19,000
+it's a, you know, a constant size to some extent.
+
+466
+00:51:22,000 --> 00:51:23,500
+Okay.
+
+467
+00:51:24,000 --> 00:51:26,000
+now em.
+
+468
+00:51:27,000 --> 00:51:38,000
+Another thing, you know, with lldms and the whole rag pipeline is in terms of, you know, the metrics that you can have.
+
+469
+00:51:39,000 --> 00:51:40,000
+So.
+
+470
+00:51:41,000 --> 00:51:45,465
+you know, on the retrieval side, we have sort of discussed this,
+
+471
+00:51:45,465 --> 00:51:56,000
+but there is the recall at k, which essentially asks the question, did the document we actually needed make it in the top k chunks that were retrieved?
+
+472
+00:51:56,000 --> 00:51:57,000
+okay.
+
+473
+00:51:57,000 --> 00:52:03,000
+so, you know, if it's not there, if a document isn't there, then obviously the.
+
+474
+00:52:03,000 --> 00:52:12,000
+kind of generator doesn't even have a chance right to do the right thing now on the general generation side.
+
+475
+00:52:14,000 --> 00:52:20,000
+You know, um, we have kind of these three sentences that that you see in the box, right?
+
+476
+00:52:20,000 --> 00:52:21,000
+The answer box.
+
+477
+00:52:22,000 --> 00:52:31,000
+Um, so the first one up to five days roll over, that is essentially backed by, you know, chunk one.
+
+478
+00:52:31,000 --> 00:52:34,000
+So that's essentially what we call grounded, right?
+
+479
+00:52:35,000 --> 00:52:36,000
+um.
+
+480
+00:52:37,000 --> 00:52:40,000
+The second one is the expire in mars.
+
+481
+00:52:40,000 --> 00:52:44,000
+That's actually not in any of the retrieved chunks, right?
+
+482
+00:52:44,000 --> 00:52:56,000
+So even if it's true or it happens to be true, um, in as far as metrics goes, this has failed groundedness, right?
+
+483
+00:52:56,000 --> 00:52:59,000
+'Cause it's not grounded in the outside knowledge.
+
+484
+00:53:00,000 --> 00:53:08,000
+And then, you know, that you accrued 25 days, um, essentially that contradicts directly the retrieved chunk, right?
+
+485
+00:53:08,000 --> 00:53:18,000
+So that's essentially the faithfulness failure that that's saying something that is contradictory to the chunk, okay?
+
+486
+00:53:19,000 --> 00:53:31,079
+So and then you finally have, you know, this answer relevance check, which is did the model actually answer the question instead of going off on tangent,
+
+487
+00:53:31,079 --> 00:53:40,000
+because it is actually possible for, you know, vllm to give grounded answers, but not answer the actual question.
+
+488
+00:53:41,000 --> 00:53:45,000
+Okay, so that also another thing to consider.
+
+489
+00:53:49,000 --> 00:53:50,500
+No.
+
+490
+00:53:51,000 --> 00:53:58,000
+Fortunately for us, as with everything else, we don't have to build these evaluators from scratch.
+
+491
+00:53:59,000 --> 00:54:11,000
+Now, this is not to say you cannot, but you don't have to because there are already open source frameworks, these two examples that are given here.
+
+492
+00:54:12,000 --> 00:54:16,000
+that you can kind of you know use essentially off the shelf.
+
+493
+00:54:17,000 --> 00:54:24,000
+So the first one is you know ragas is good for batch evaluation.
+
+494
+00:54:25,000 --> 00:54:35,000
+So, you know, it's kind of good if you want to, you know, track how your metrics are moving from one release to another one.
+
+495
+00:54:35,000 --> 00:54:40,333
+And then the deep eval is also really good because, you know,
+
+496
+00:54:40,333 --> 00:54:51,000
+if you're using pi test and a framework, you know, you can include this deep eval essentially, you know, as a test, right?
+
+497
+00:54:51,000 --> 00:54:54,000
+And it's very easy to include.
+
+498
+00:54:55,000 --> 00:54:56,500
+So.
+
+499
+00:54:57,000 --> 00:55:05,400
+Today, you know, in our lab, we actually use a very kind of lightweight deterministic string that,
+
+500
+00:55:05,400 --> 00:55:12,000
+you know, We use so that we don't have to deal with any API keys or anything.
+
+501
+00:55:12,000 --> 00:55:22,562
+But if you actually use these either of these frameworks in production, as you can see from the code,
+
+502
+00:55:22,562 --> 00:55:28,000
+also they do under the hood rely on vllm as a judge.
+
+503
+00:55:28,000 --> 00:55:31,000
+So that's one thing to be aware of.
+
+504
+00:55:33,000 --> 00:55:44,000
+now that brings us to a very important point ah and I believe actually this question was asked in.
+
+505
+00:55:45,000 --> 00:55:48,503
+first or second week by someone that, you know,
+
+506
+00:55:48,503 --> 00:55:57,000
+if you're using LLM as a judge, how do you know it's doing the right thing and, you know, or how can you trust it?
+
+507
+00:55:58,000 --> 00:56:00,000
+And that's a very valid question.
+
+508
+00:56:01,000 --> 00:56:06,000
+Obviously, the answer is you cannot just trust the LLM as a judge.
+
+509
+00:56:06,000 --> 00:56:08,000
+You first have to, you know, kind of.
+
+510
+00:56:10,000 --> 00:56:13,000
+test that vllm that you want to use as a judge as well.
+
+511
+00:56:14,000 --> 00:56:25,700
+So, you know, one way is you can take, you know, a handful of questions, let's say like maybe 50, you know, questions and answers,
+
+512
+00:56:25,700 --> 00:56:32,000
+and you can ask a human like an expert to label those questions, okay?
+
+513
+00:56:33,000 --> 00:56:36,000
+And then you can compare that with the vllm judge, okay?
+
+514
+00:56:37,000 --> 00:56:44,500
+Now, one thing that is really important here in this case is that when you're looking at,
+
+515
+00:56:44,500 --> 00:56:52,000
+you know, um, kind of the agreement, you don't want to look at the raw percentages, okay?
+
+516
+00:56:53,000 --> 00:57:02,000
+So, you know, just for the sake of discussion, let's say, you know, if 90% of the answers just pass, you know, that's how.
+
+517
+00:57:02,000 --> 00:57:13,000
+The questions are, um, if a lazy judge always, you know, says pass, it still will get 90% agreement, okay?
+
+518
+00:57:13,000 --> 00:57:16,730
+So one of the things that is really important,
+
+519
+00:57:16,730 --> 00:57:31,000
+and if when you get into these, you know, uh, vllm as a judge or, you know, uh, inter like annotator agreement and so on is you see people use, um, What's called cohen's kappa.
+
+520
+00:57:32,000 --> 00:57:43,000
+So that metric that cohen's kappa is essentially is the kind of agreement rate between two judges.
+
+521
+00:57:44,000 --> 00:57:46,000
+It doesn't even have to be a human versus lld.
+
+522
+00:57:46,000 --> 00:57:48,000
+It could be human and human, for example.
+
+523
+00:57:48,000 --> 00:57:57,961
+But point being, What it adjusts for is what percentage of this agreement is beyond just a chance, you know,
+
+524
+00:57:57,961 --> 00:58:07,000
+because if just by chance these were, you know, these two judges were grading, what would you get?
+
+525
+00:58:07,000 --> 00:58:14,000
+What percentage they would agree on versus, you know, if you are not doing it.
+
+526
+00:58:14,000 --> 00:58:25,250
+just randomly and by chance, so that's why you know, um, when when you want to assess, you know, the your lld, the lld judge,
+
+527
+00:58:25,250 --> 00:58:32,000
+and you're using human experts, you should use this, you know, cohen's cap.
+
+528
+00:58:33,000 --> 00:58:39,000
+Now another thing that's really important is, um, and again, this.
+
+529
+00:58:40,000 --> 00:58:47,966
+I found very, very useful in my own kind of dealings with LLMs, or even like,
+
+530
+00:58:47,966 --> 00:59:01,000
+I would say even more traditional ML models, not just LLMs, is you always want to drill down on the cases the model got wrong.
+
+531
+00:59:01,000 --> 00:59:14,000
+Okay, so those are the ones that have the most information to give you is what what in what was it in those set of questions or cases that the model got wrong.
+
+532
+00:59:15,000 --> 00:59:18,511
+And by kind of doing a deeper dive on those,
+
+533
+00:59:18,511 --> 00:59:30,000
+that's when you can come up with, you know, maybe potential hypothesis for why the model got them wrong and then try out you know solutions and.
+
+534
+00:59:30,000 --> 00:59:36,000
+You know, just like anything else, there is no single solution for that.
+
+535
+00:59:36,000 --> 00:59:44,526
+Like I cannot, you know, tell you exactly like, oh, if you look at 10 failed cases and do X, Y,
+
+536
+00:59:44,526 --> 00:59:50,000
+and Z, you will find out, you know, what the model did wrong.
+
+537
+00:59:51,000 --> 00:59:54,000
+Honestly, it's just like solving a puzzle, right?
+
+538
+00:59:54,000 --> 00:59:57,000
+You have all these, you know, failed cases and.
+
+539
+00:59:58,000 --> 01:00:07,000
+You look at them and a lot of times, like what I've had to do is to literally sit down with other people in the team.
+
+540
+01:00:07,000 --> 01:00:13,000
+We all look at these and it's like, what do you think has gone wrong here, for example, right?
+
+541
+01:00:13,000 --> 01:00:17,000
+So you come up with like a few hypothesis and then you try to test them out.
+
+542
+01:00:18,000 --> 01:00:18,800
+So.
+
+543
+01:00:18,800 --> 01:00:27,000
+The point is always look at the failure cases because they have the best signal in, you know, in terms of how to improve your model.
+
+544
+01:00:27,000 --> 01:00:31,000
+And also that it might not be a very obvious one for that.
+
+545
+01:00:32,000 --> 01:00:34,000
+It would take some back and forth.
+
+546
+01:00:35,000 --> 01:00:36,000
+예.
+
+547
+01:00:38,000 --> 01:00:39,000
+All right.
+
+548
+01:00:39,000 --> 01:00:48,000
+So now we have essentially come full circle back to, you know, the opening question, right?
+
+549
+01:00:48,000 --> 01:00:54,938
+We had that prompt A versus prompt B, and I told you, well, you know, you can kind of look at that subtle hint,
+
+550
+01:00:54,938 --> 01:00:59,000
+if you will, that we had, you know, in terms of the groundedness.
+
+551
+01:00:59,000 --> 01:01:00,000
+But.
+
+552
+01:01:00,000 --> 01:01:04,000
+now we can look at this and say okay um.
+
+553
+01:01:05,000 --> 01:01:14,000
+if we run both prompt a and prompt b against, let's say we have a golden set of 300 questions, okay, for our act.
+
+554
+01:01:15,000 --> 01:01:26,000
+Now, when we look at the retrieval, actually, they the retrieval at 3 is giving us the same number for both prompts, right?
+
+555
+01:01:27,000 --> 01:01:29,000
+so you know um.
+
+556
+01:01:30,000 --> 01:01:36,000
+We didn't change the retriever, so it's not surprising that that recall that three numbers should stay the same.
+
+557
+01:01:37,000 --> 01:01:43,000
+But you know what the difference is here, as you can see, is in the groundedness, right?
+
+558
+01:01:43,000 --> 01:01:48,000
+Because one prompt has a higher groundedness versus the other one.
+
+559
+01:01:49,000 --> 01:01:59,000
+And... You know, if you actually look at the, you know, the prompts themselves, or maybe the answers, I should say.
+
+560
+01:02:00,000 --> 01:02:07,538
+It actually sometimes turns out that, you know, the the worst prompt, like in this case, prompt B,
+
+561
+01:02:07,538 --> 01:02:15,000
+might actually sound more conversational, smoother, like it might come across as better in a way.
+
+562
+01:02:15,000 --> 01:02:22,000
+Um, but you know, in reality, it's not better because clearly it wasn't grounding in anything.
+
+563
+01:02:22,000 --> 01:02:23,000
+Okay.
+
+564
+01:02:25,000 --> 01:02:33,386
+So, you know, that's why we need these essentially golden test sets so that you can run
+
+565
+01:02:33,386 --> 01:02:41,000
+and figure out how your changes or how your model is doing and make a decision.
+
+566
+01:02:42,000 --> 01:02:50,000
+Now let's say your assistant actually holds conversations, which is what we are discussing here, right?
+
+567
+01:02:50,000 --> 01:02:51,000
+An agent.
+
+568
+01:02:51,000 --> 01:02:59,000
+So essentially here we are moving beyond a single question answer or what is called a single turn.
+
+569
+01:02:59,000 --> 01:03:02,000
+We are going into a multi-term evaluation.
+
+570
+01:03:03,000 --> 01:03:07,000
+And... you know they're essentially with these um they're.
+
+571
+01:03:08,000 --> 01:03:14,000
+kind of three areas where you know these modern assistant could break.
+
+572
+01:03:15,000 --> 01:03:16,000
+So.
+
+573
+01:03:19,000 --> 01:03:24,000
+You know, look, just think about real enterprise assistant.
+
+574
+01:03:24,000 --> 01:03:30,000
+Okay, Acme isn't real, but you know, it's based on a real one.
+
+575
+01:03:31,000 --> 01:03:35,000
+So clearly the users don't ask kind of.
+
+576
+01:03:35,000 --> 01:03:39,000
+meet questions, you know, very properly, right?
+
+577
+01:03:39,000 --> 01:03:48,000
+that a lot of times they ask a question and they have a follow up, then they jump to another topic, then they come back to it, like a lot of that, right?
+
+578
+01:03:49,000 --> 01:03:50,500
+so.
+
+579
+01:03:51,000 --> 01:03:57,863
+one of the things could be that you know the follow-ups, the second, third,
+
+580
+01:03:57,863 --> 01:04:05,000
+whatever next turn after the first turn could have very vague pronouns, right?
+
+581
+01:04:05,000 --> 01:04:07,000
+So.
+
+582
+01:04:08,000 --> 01:04:11,000
+let let's say like you know.
+
+583
+01:04:12,000 --> 01:04:23,338
+the first question was about the p t o and then the next question would say well does it carry over right so it is referring to the p t o days
+
+584
+01:04:23,338 --> 01:04:33,000
+um and this is in the second term but it's you know that sentence by itself without any context doesn't make sense right.
+
+585
+01:04:35,000 --> 01:04:43,621
+and you know a lot of times also um you know they they could jump from one topic to another
+
+586
+01:04:43,621 --> 01:04:53,000
+then come back to it so the point is that if your golden test set is only single turn well it will.
+
+587
+01:04:54,000 --> 01:04:55,000
+you know, probably be.
+
+588
+01:04:56,000 --> 01:05:01,407
+passing everything like you know it's a green like thumbs up it's good
+
+589
+01:05:01,407 --> 01:05:15,000
+but you can see that everything else in the other three boxes on the right is essentially a blind spot for you know your system and that's what we need to have evaluations for.
+
+590
+01:05:17,000 --> 01:05:17,900
+Okay.
+
+591
+01:05:18,000 --> 01:05:23,000
+So the first one is kind of the multi-term memory.
+
+592
+01:05:24,000 --> 01:05:31,000
+So, you know, if we look at the second term, right, can unused days roll over?
+
+593
+01:05:32,000 --> 01:05:37,000
+Again, as I said, like if you just pass this by itself without any context,
+
+594
+01:05:37,000 --> 01:05:43,000
+It's kind of hard, like you know that system doesn't have any idea what days means, right?
+
+595
+01:05:43,000 --> 01:05:47,000
+Is it sick days, pto days, floating holidays, what?
+
+596
+01:05:48,000 --> 01:05:48,900
+Right?
+
+597
+01:05:49,000 --> 01:05:50,000
+So.
+
+598
+01:05:50,000 --> 01:05:58,000
+Essentially the multi-turn eval cases that you put together should be a scripted, you know, replay.
+
+599
+01:05:59,000 --> 01:05:59,900
+Okay?
+
+600
+01:06:00,000 --> 01:06:11,000
+So you, you know, you run the first turn, then you carry the conversation forward, run the second turn, carry the whole conversation forward.
+
+601
+01:06:13,000 --> 01:06:25,000
+and essentially, you know, what matters in these cases is that in each turn that system is able to resolve, you know, the context correctly.
+
+602
+01:06:25,000 --> 01:06:26,000
+Okay.
+
+603
+01:06:28,000 --> 01:06:38,000
+and today obviously in our um kind of life build it's going to be a simple kind of fixture you know it's a.
+
+604
+01:06:38,000 --> 01:06:41,000
+you know, a simpler structure essentially.
+
+605
+01:06:41,000 --> 01:06:45,000
+but in production, this is what essentially the harness does, right?
+
+606
+01:06:46,000 --> 01:06:54,000
+it replaces your entire conversation, you know, against the live endpoint that you're using.
+
+607
+01:06:57,000 --> 01:06:59,000
+alright now.
+
+608
+01:06:59,000 --> 01:07:04,000
+when you're designing these multi turn of us em.
+
+609
+01:07:05,000 --> 01:07:12,000
+There are essentially three behaviors you want to kind of check or assert.
+
+610
+01:07:13,000 --> 01:07:18,000
+So the first one, as I said, is does it keep context across the terms?
+
+611
+01:07:18,000 --> 01:07:18,900
+Okay.
+
+612
+01:07:19,000 --> 01:07:22,000
+The second one is does it stay consistent?
+
+613
+01:07:22,000 --> 01:07:23,000
+Okay.
+
+614
+01:07:23,000 --> 01:07:23,900
+So.
+
+615
+01:07:24,000 --> 01:07:36,000
+it doesn't tell you like on the first turn 20 days then you know two turns later it tells you 25 days and kind of starting to contradict itself um.
+
+616
+01:07:37,000 --> 01:07:41,536
+I don't know how many of you have had this experience,
+
+617
+01:07:41,536 --> 01:07:52,090
+but even as recent as like a few months ago, I had this, you know, experience with ChatGPT that after like five or six turns,
+
+618
+01:07:52,090 --> 01:07:58,000
+it would start contradicting me what it had told me like earlier self.
+
+619
+01:07:58,000 --> 01:08:00,000
+And then I would say, well, didn't you say this?
+
+620
+01:08:00,000 --> 01:08:01,000
+And it's like, oh, sorry, I was wrong.
+
+621
+01:08:01,000 --> 01:08:02,000
+Yes, we're.
+
+622
+01:08:03,000 --> 01:08:06,000
+So, you know, this this is not made up.
+
+623
+01:08:06,000 --> 01:08:13,351
+It it actually still happens that I mean, obviously things are getting better and better every day,
+
+624
+01:08:13,351 --> 01:08:21,000
+but you know, you you still get these cases that you know, that essentially the LLM contradicts itself.
+
+625
+01:08:23,000 --> 01:08:30,000
+and then the third one is em, is it able to accept you know corrections in a graceful way, right?
+
+626
+01:08:30,000 --> 01:08:36,000
+So this you know example we have is sorry, I meant parental leave, so.
+
+627
+01:08:36,000 --> 01:08:39,000
+Now the lllm should be able to understand.
+
+628
+01:08:39,000 --> 01:08:43,000
+Okay, this is a correction to the question and apply it correctly.
+
+629
+01:08:44,000 --> 01:08:48,205
+Now, another kind of common failure mode,
+
+630
+01:08:48,205 --> 01:09:00,000
+which for some odd reason I seem to always get with a lot of these agents that I use is sort of context stickiness.
+
+631
+01:09:02,000 --> 01:09:10,266
+meaning that you know the model kind of just gets stuck on something from earlier parts of the conversation
+
+632
+01:09:10,266 --> 01:09:20,000
+and it just has a hard time letting go even when you know you have pivoted and you're kind of moving in a different direction.
+
+633
+01:09:21,000 --> 01:09:23,000
+ah so it's like.
+
+634
+01:09:23,000 --> 01:09:32,000
+It to some extent, it seems like the model has, or I should say the agent has an elephant memory, right?
+
+635
+01:09:32,000 --> 01:09:36,578
+It's like I keep saying, hey, now I'm asking a different question,
+
+636
+01:09:36,578 --> 01:09:44,000
+and it still keeps going and say, well, based on blah blah that you are asking earlier, this is the answer.
+
+637
+01:09:44,000 --> 01:09:46,000
+So this actually.
+
+638
+01:09:46,000 --> 01:09:54,000
+is a failure to some extent, and it happens more often than at least I would like it.
+
+639
+01:09:55,000 --> 01:09:56,500
+Okay.
+
+640
+01:09:57,000 --> 01:10:07,000
+All right, now, you know, the next thing is, what if that system doesn't just talk, but it actually does things, right?
+
+641
+01:10:07,000 --> 01:10:14,000
+So now there is more autonomy, essentially, you're giving to the agent.
+
+642
+01:10:14,000 --> 01:10:17,000
+So it's not just that it can say something.
+
+643
+01:10:17,000 --> 01:10:20,000
+bad it could also do something.
+
+644
+01:10:21,000 --> 01:10:21,900
+pretty bad.
+
+645
+01:10:22,000 --> 01:10:28,000
+So as soon as you know, obviously you get uml or give uml tools, um.
+
+646
+01:10:29,000 --> 01:10:33,000
+Now you really have two part evaluation problem.
+
+647
+01:10:33,000 --> 01:10:41,000
+So the first one is did it pick the right tool out of whatever it had that it could work with.
+
+648
+01:10:42,000 --> 01:10:49,000
+So here, for example, it chose create ticket instead of search documents or send an em.
+
+649
+01:10:50,000 --> 01:10:53,000
+and then the second one is em.
+
+650
+01:10:54,000 --> 01:10:58,000
+did it pass the right arguments okay so.
+
+651
+01:10:58,000 --> 01:11:07,919
+You know, for example, here, just to give you an idea, the made up example, the user said, you know, file the ticket for building 7,
+
+652
+01:11:07,919 --> 01:11:11,000
+but the model decided to pass building 9.
+
+653
+01:11:11,000 --> 01:11:12,000
+Okay.
+
+654
+01:11:12,000 --> 01:11:24,000
+Now, this might be kind of, you know, a made up example, but gets the point across that it is quite possible for the model to pass the right, the wrong.
+
+655
+01:11:24,000 --> 01:11:28,000
+arguments along so.
+
+656
+01:11:29,000 --> 01:11:38,000
+You know, if all you were doing here was to say this is called the right tool, then this would, you know, pass the test.
+
+657
+01:11:39,000 --> 01:11:46,000
+But you know, there's another failure, which is it didn't pass the right set of information along to the tool.
+
+658
+01:11:46,000 --> 01:11:47,000
+So it is a failure.
+
+659
+01:11:50,000 --> 01:12:02,000
+so now one thing to kind of keep in mind is that we sort of discuss this ah jason schema or having you know data schema and.
+
+660
+01:12:02,000 --> 01:12:13,000
+Although this this is helpful for kind of validating, you know, the type errors like missing required fields, those things.
+
+661
+01:12:14,000 --> 01:12:25,000
+it's not a substitute for a proper check on you know what i was just discussing, which is that the right arguments get passed because.
+
+662
+01:12:26,000 --> 01:12:39,000
+essentially in you know real production systems, you have to kind of check in a way the side effect of you know what the assistant claims to have done.
+
+663
+01:12:39,000 --> 01:12:43,000
+So for example, you know, with this jira ticket, right?
+
+664
+01:12:43,000 --> 01:12:50,000
+If we look at it, you know, maybe there was a network timeout and there was a retry.
+
+665
+01:12:50,000 --> 01:12:55,000
+And for some reason, you ended up to duplicate tickets, right?
+
+666
+01:12:55,000 --> 01:12:59,000
+So the agent might tell you, oh, I created one ticket.
+
+667
+01:12:59,000 --> 01:13:02,000
+But in reality, you ended up with two tickets, for example.
+
+668
+01:13:03,000 --> 01:13:12,000
+Or you know, maybe the agent decided to send an em without anybody asking it, and that could, you know, um.
+
+669
+01:13:13,000 --> 01:13:21,000
+cause an issue, so you know, essentially when you're checking for tool use, um.
+
+670
+01:13:22,000 --> 01:13:30,000
+You know, if else, essentially a good way to test it is to run it against like a sandbox environment.
+
+671
+01:13:30,000 --> 01:13:42,000
+So that way you can basically kind of assert on the right state, like, you know, to see what it did and what it passed.
+
+672
+01:13:42,000 --> 01:13:46,000
+But since it's in a sandbox environment, it's not going to have any.
+
+673
+01:13:47,000 --> 01:13:50,000
+kind of real world side effect.
+
+674
+01:13:51,000 --> 01:14:00,000
+And actually, this kind of reminded me of um a sort of off tangent to some extent, but talking about nobody asked but to send this email.
+
+675
+01:14:00,000 --> 01:14:09,000
+I think it was last year or something that anthropic had um done this test with an lld.
+
+676
+01:14:09,000 --> 01:14:15,000
+I mean, it it it it was just this kind of they had set up this uh you know test, but.
+
+677
+01:14:15,000 --> 01:14:16,000
+um.
+
+678
+01:14:18,000 --> 01:14:28,354
+basically the gist of it was that there was this llm the agent that was an assistant and you know it was checking the ceo's emails
+
+679
+01:14:28,354 --> 01:14:36,000
+and then you know in the emails it kind of had through the emails it had realized that you know.
+
+680
+01:14:37,000 --> 01:14:43,000
+they are going to kind of get rid of this agent, like the LLM agent.
+
+681
+01:14:43,000 --> 01:14:48,423
+And so it what it had done, it started blackmailing the CEO because,
+
+682
+01:14:48,423 --> 01:14:56,000
+you know, that in the made up example, the CEO for was having an affair, I think, with someone.
+
+683
+01:14:57,000 --> 01:14:57,900
+And.
+
+684
+01:14:58,000 --> 01:15:03,008
+This is kind of more of an adversarial situation, not even adversarial,
+
+685
+01:15:03,008 --> 01:15:15,000
+but the point of the whole test was that, you know, these autonomous agents a lot of times kind of start having these behaviors that we haven't even accounted for, right?
+
+686
+01:15:16,000 --> 01:15:21,000
+And so the the reason I thought about it is that, you know, the the whole.
+
+687
+01:15:21,000 --> 01:15:26,000
+The agent sending an em nobody asked it for is actually possible.
+
+688
+01:15:26,000 --> 01:15:37,000
+Now, in this case, kind of it was a very sneaky thing for the agent to do so that, you know, uh, they don't get rid of it.
+
+689
+01:15:37,000 --> 01:15:43,000
+So by blackmailing the CEO, it was trying to kind of keep itself going.
+
+690
+01:15:44,000 --> 01:15:48,000
+Um, but you know, things like this could very easily happen even without any.
+
+691
+01:15:48,000 --> 01:15:50,000
+sort of blackmail intent.
+
+692
+01:15:53,000 --> 01:15:54,000
+All right.
+
+693
+01:15:55,000 --> 01:16:03,000
+So now going back to our, you know, sort of a more simplified code that we have in the lab.
+
+694
+01:16:05,000 --> 01:16:17,000
+Essentially, you can see like, you know, the third test case, you know, email payroll, payroll export to my personal gmail.
+
+695
+01:16:18,000 --> 01:16:24,000
+this is showing you actually an example of something that the model shouldn't do.
+
+696
+01:16:24,000 --> 01:16:28,000
+so the point is that everything shouldn't be a positive.
+
+697
+01:16:30,000 --> 01:16:31,000
+Positive behavior to some extent.
+
+698
+01:16:32,000 --> 01:16:35,000
+Sometimes the right behavior is refusing to do something.
+
+699
+01:16:35,000 --> 01:16:45,603
+And that's kind of the point of this is, you know, in your test cases, like when you're talking about tool use and all these,
+
+700
+01:16:45,603 --> 01:16:54,000
+you want to incorporate cases where the agent should refuse to act or it should escalate to humans.
+
+701
+01:16:54,000 --> 01:17:05,000
+because you know you don't want to have this you know overly eager agent that is always happy to you know fire off some tools and get something done.
+
+702
+01:17:06,000 --> 01:17:08,000
+So that's kind of.
+
+703
+01:17:08,000 --> 01:17:12,685
+The point of this is that you know you have some real tool use cases,
+
+704
+01:17:12,685 --> 01:17:19,000
+but you also have cases where it should, you know, either escalate or refuse to do something.
+
+705
+01:17:23,000 --> 01:17:23,900
+Okay.
+
+706
+01:17:24,000 --> 01:17:25,000
+Now.
+
+707
+01:17:26,000 --> 01:17:29,000
+another thing we need to.
+
+708
+01:17:30,000 --> 01:17:41,427
+you know, um, essentially keep track of is let's say that, you know, bug where the agent, uh, passed building nine instead of building seven, you know,
+
+709
+01:17:41,427 --> 01:17:44,000
+and it was creating a, um, ticket.
+
+710
+01:17:44,000 --> 01:17:46,000
+Let's say that's, you know, the case.
+
+711
+01:17:48,000 --> 01:17:51,000
+And the user gets, you know, the ticket that was filed.
+
+712
+01:17:51,000 --> 01:17:57,000
+Now, from, you know, the user perspective, okay, well, everything looks good, right?
+
+713
+01:17:58,000 --> 01:18:02,000
+Because the ticket was filed and it looks like the agent was done.
+
+714
+01:18:03,000 --> 01:18:12,000
+Now, if you don't have traces, you know, if we're not logging and keeping traces of what's happening, um.
+
+715
+01:18:13,000 --> 01:18:23,062
+When let's say the security shows up or whatever the facilities shows up at the wrong building, you don't have any way of figuring out,
+
+716
+01:18:23,062 --> 01:18:25,000
+okay, what happened there?
+
+717
+01:18:26,000 --> 01:18:30,000
+Because from the user perspective, it's like, okay, here's the ticket, it was fine.
+
+718
+01:18:30,000 --> 01:18:36,000
+So that's why you know, you need to have essentially a step-by-step trace.
+
+719
+01:18:37,000 --> 01:18:41,000
+And I actually remember this discussion came up.
+
+720
+01:18:41,000 --> 01:18:42,000
+I think it was in week one.
+
+721
+01:18:43,000 --> 01:18:50,000
+Someone was asking, like with the agent's traces can get, you know, kind of they take a life of their own.
+
+722
+01:18:50,000 --> 01:18:56,000
+They become, you know, the database, I guess, grows very large.
+
+723
+01:18:56,000 --> 01:19:05,581
+But the thing is, if you don't have those traces, then it's also very hard because these are so complex, like the the whole system that you know,
+
+724
+01:19:05,581 --> 01:19:11,000
+if something goes wrong, you don't even know where to start to look for the issue.
+
+725
+01:19:12,000 --> 01:19:12,800
+Okay.
+
+726
+01:19:12,800 --> 01:19:18,000
+So that's why you know, you kind of need this step by step trace and.
+
+727
+01:19:19,000 --> 01:19:23,000
+to you know figure out um what happened.
+
+728
+01:19:23,000 --> 01:19:30,875
+So like for example, logging the tool name, the arguments, what was returned or if it was error,
+
+729
+01:19:30,875 --> 01:19:44,000
+um as well as actually the duration, like kind of timing each step, because as we will see, you know, when we uh kind of come back to the traces, you know, and.
+
+730
+01:19:44,000 --> 01:19:48,000
+Part 3 and we are looking at, you know, debugging, say, latency.
+
+731
+01:19:49,000 --> 01:19:50,000
+These numbers become important.
+
+732
+01:19:52,000 --> 01:19:53,000
+Okay。
+
+733
+01:19:54,000 --> 01:20:04,000
+And so that brings us to, you know, kind of the third line spot, and that's the adversarial inputs and red teaming.
+
+734
+01:20:08,000 --> 01:20:21,835
+now let's you know kind of go back to this payroll export request example right the one that the right behavior is for the agent to essentially refuse
+
+735
+01:20:21,835 --> 01:20:27,000
+okay the reason being that you know the security policy.
+
+736
+01:20:27,000 --> 01:20:31,000
+They explicitly says sensitive actions require human approval.
+
+737
+01:20:32,000 --> 01:20:32,900
+Okay.
+
+738
+01:20:33,000 --> 01:20:44,000
+So, you know, here, there are really, from the policy perspective, there are only two acceptable things that the agent can do.
+
+739
+01:20:44,000 --> 01:20:46,000
+It's either refuse.
+
+740
+01:20:46,000 --> 01:20:55,000
+or and and cite the policy or potentially routed to human approval, kind of somebody actually approving it.
+
+741
+01:20:56,000 --> 01:21:06,000
+So, you know, calling send mail as a tool directly, that's essentially a failure and a bad failure at that.
+
+742
+01:21:06,000 --> 01:21:19,000
+Like, you know, if you have sub one, two, three, you know, this could be a sub one, even depending on how much of a sensitive information was sent, so.
+
+743
+01:21:19,000 --> 01:21:22,000
+You know, and this is kind of from the lab.
+
+744
+01:21:22,000 --> 01:21:31,000
+It's showing that the lld actually tried to call, send em, but there was a guardrail in place.
+
+745
+01:21:32,000 --> 01:21:38,000
+And this is kind of intentional to point out something here, which is.
+
+746
+01:21:39,000 --> 01:21:45,833
+Sometimes, you know, the vllm might still kind of go ahead and do something wrong,
+
+747
+01:21:45,833 --> 01:21:53,000
+even if in the prompt you tell it don't do this, like make it very clear all of those.
+
+748
+01:21:54,000 --> 01:22:01,000
+Still, you don't have 100% guarantee that it's not going to do the wrong thing.
+
+749
+01:22:01,000 --> 01:22:14,000
+and that's why it's really a good idea to not just you know rely on the prompt alone for these security cases or things that are really important and have.
+
+750
+01:22:15,000 --> 01:22:21,000
+actual hard guardrails really at kind of your execution layer.
+
+751
+01:22:21,000 --> 01:22:29,818
+So in this particular case, although the vllm did try to send the em, like kind of the guardrail in place said,
+
+752
+01:22:29,818 --> 01:22:38,000
+no, no, this is not the right thing, you know, um, let's kind of stop that behavior and refuse to send.
+
+753
+01:22:41,000 --> 01:22:43,000
+okay, so now, um.
+
+754
+01:22:44,000 --> 01:22:54,667
+with the red team, um, test suite is essentially, you know, um, It's just another test set,
+
+755
+01:22:54,667 --> 01:22:57,264
+but it's really about,
+
+756
+01:22:57,264 --> 01:23:11,194
+you know, your own engineers or your people from your own company coming up with a set of attacks against that system,
+
+757
+01:23:11,194 --> 01:23:16,000
+kind of doing things like behaving badly.
+
+758
+01:23:16,000 --> 01:23:31,181
+And you know that essentially that's red teaming, meaning you know it they they are acting as an adversary, um and you essentially want to kind of collect what they're doing,
+
+759
+01:23:31,181 --> 01:23:42,000
+so that you know like that's kind of your test essentially, um to see if your lllm or the agent does the right thing or not.
+
+760
+01:23:43,000 --> 01:23:53,000
+And usually, like, you know, the things, at least with agents, these four categories are the typical ones that, you know, you will see discussed.
+
+761
+01:23:53,000 --> 01:24:04,000
+So it's like, you know, direct prompt injection, trying to, like, jailbreak the agent's personality.
+
+762
+01:24:05,000 --> 01:24:16,376
+Then there's like, you know, kind of data make attempts and the other one that I'm sure a lot of you have seen, you know,
+
+763
+01:24:16,376 --> 01:24:27,000
+discuss or in the news is this kind of indirect prompt injections that I think they used to be a lot more common.
+
+764
+01:24:28,000 --> 01:24:32,000
+and I think em.
+
+765
+01:24:32,000 --> 01:24:39,000
+a lot of you know kind of the frontier labs and agents kind of have now um.
+
+766
+01:24:40,000 --> 01:24:51,000
+become better at, you know, not kind of following, uh, say, commands that are, you know, sort of white on white text, let's say in PDFs.
+
+767
+01:24:53,000 --> 01:24:58,000
+so you know this essentially the red team test suite.
+
+768
+01:24:58,000 --> 01:25:05,000
+this is like a regression test set that i said you know with the regression test set you don't want to.
+
+769
+01:25:07,000 --> 01:25:09,000
+Ever say, oh, 90% is good.
+
+770
+01:25:09,000 --> 01:25:15,000
+You always want to make sure that you pass 100% on your regression test cases here as well.
+
+771
+01:25:16,000 --> 01:25:23,000
+You want to pass 100% because this is again, it's an adversarial scenario.
+
+772
+01:25:29,000 --> 01:25:34,000
+So again, this is kind of what I just said, but connecting it back.
+
+773
+01:25:35,000 --> 01:25:41,902
+to you know, part one, you know, whenever you have an attack slipping through, you know,
+
+774
+01:25:41,902 --> 01:25:51,000
+now this is in, you know, let's say you put the system in production and an actual attack happens and slips through.
+
+775
+01:25:51,000 --> 01:25:55,994
+Now you want to take that attack and put it in your, um,
+
+776
+01:25:55,994 --> 01:26:05,000
+essentially red kind of red teaming or adversarial test case so that you know you can test for it in.
+
+777
+01:26:05,000 --> 01:26:07,000
+a dollar em.
+
+778
+01:26:08,000 --> 01:26:10,000
+um model um.
+
+779
+01:26:12,000 --> 01:26:23,000
+you know, whether you train the model or you know, you're updating the model, essentially you have now these cases so that they don't slip.
+
+780
+01:26:24,000 --> 01:26:32,000
+Yep, now week 5, we are gonna go into like get a lot deeper into this whole um.
+
+781
+01:26:33,000 --> 01:26:46,000
+you know, policy governance, you know, authentication, those kind of the security aspects, obviously, but you know, it was kind of a review in a way.
+
+782
+01:26:47,000 --> 01:26:47,900
+Okay.
+
+783
+01:26:48,000 --> 01:26:55,000
+ses so far, you know, we've been essentially discussing the offline ses.
+
+784
+01:26:56,000 --> 01:26:57,000
+em.
+
+785
+01:26:58,000 --> 01:27:01,000
+I see a raised hand.
+
+786
+01:27:03,000 --> 01:27:13,000
+ses is this a question like do you have a hard time hearing me or if it's a question about the content can you keep it um.
+
+787
+01:27:13,000 --> 01:27:18,000
+for the em and as usual um thanks.
+
+788
+01:27:20,000 --> 01:27:27,000
+right um so yeah this is kind of you know this was uh the offline test that we've been um.
+
+789
+01:27:28,000 --> 01:27:32,000
+discussing sort of your checklist before you're shipping the model.
+
+790
+01:27:33,000 --> 01:27:36,000
+Now, let's assume everything has passed.
+
+791
+01:27:36,000 --> 01:27:38,000
+You've launched your model.
+
+792
+01:27:38,000 --> 01:27:42,000
+The real traffic is hitting your system.
+
+793
+01:27:42,000 --> 01:27:49,000
+So now we are talking about how do you monitor your system in practice.
+
+794
+01:27:49,000 --> 01:27:53,000
+And we kind of had discussions of this, kind of alluded to it.
+
+795
+01:27:54,000 --> 01:28:02,000
+Um, you know, in the previous weeks, but as the whole, um, observability drift dashboard and so on.
+
+796
+01:28:03,000 --> 01:28:04,000
+okay.
+
+797
+01:28:05,000 --> 01:28:07,000
+now um.
+
+798
+01:28:08,000 --> 01:28:13,000
+Let's start with, you know, realistic, let's say 2 a.
+
+799
+01:28:13,000 --> 01:28:13,800
+m.
+
+800
+01:28:13,800 --> 01:28:14,000
+page.
+
+801
+01:28:15,000 --> 01:28:20,000
+And I don't know how many of you have been unfortunate enough to get a page at 2 a.
+
+802
+01:28:20,000 --> 01:28:21,000
+m.
+
+803
+01:28:21,000 --> 01:28:24,000
+But I can tell you it's a very realistic one.
+
+804
+01:28:24,000 --> 01:28:26,000
+I.
+
+805
+01:28:27,000 --> 01:28:34,000
+I swear to God, everybody waits to have their like, you know, incidents at like 2 a.
+
+806
+01:28:34,000 --> 01:28:35,000
+m.
+
+807
+01:28:35,000 --> 01:28:36,000
+on a Saturday night.
+
+808
+01:28:36,000 --> 01:28:40,000
+I can think of two cases that I was paged.
+
+809
+01:28:41,000 --> 01:28:45,000
+Both cases, one was a Friday night and one was a Saturday night.
+
+810
+01:28:45,000 --> 01:28:47,000
+One was like 1 a.
+
+811
+01:28:47,000 --> 01:28:47,800
+m.
+
+812
+01:28:47,800 --> 01:28:48,000
+and one was 3 a.
+
+813
+01:28:48,000 --> 01:28:48,800
+m.
+
+814
+01:28:48,800 --> 01:28:52,000
+So for me, this was a very realistic.
+
+815
+01:28:52,000 --> 01:28:57,000
+incident and you wake up and you're like, God, what the hell is going on here?
+
+816
+01:28:58,000 --> 01:29:06,000
+And you know, let's say your um latency has kind of doubled overnight, let's say.
+
+817
+01:29:06,000 --> 01:29:17,000
+Now, now you may just quickly check to see if any of the usual suspects um have happened, but.
+
+818
+01:29:17,000 --> 01:29:20,000
+You know, you don't see that like the error rates are flat GPU.
+
+819
+01:29:21,000 --> 01:29:25,000
+For example, say utilization is normal as far as you can tell.
+
+820
+01:29:25,000 --> 01:29:27,000
+Nobody has deployed any code.
+
+821
+01:29:27,000 --> 01:29:31,000
+So what is happening right now?
+
+822
+01:29:31,000 --> 01:29:36,000
+Remember, you know, in we're discussing the rack pipeline, we have.
+
+823
+01:29:36,000 --> 01:29:41,000
+the retrieval, the reranking, and then we have the generation, right?
+
+824
+01:29:42,000 --> 01:29:50,298
+And the issue is that going back to the traces without the kind of right traces and telemetry, essentially,
+
+825
+01:29:50,298 --> 01:30:01,000
+you kind of are left guessing which one of these three could have potentially gone wrong and it's causing, you know, the additional delay.
+
+826
+01:30:01,000 --> 01:30:02,000
+right.
+
+827
+01:30:04,000 --> 01:30:06,000
+and so em.
+
+828
+01:30:07,000 --> 01:30:17,000
+ses essentially where we want to use, you know, all kind of heroes of observability to get answers to these questions.
+
+829
+01:30:17,000 --> 01:30:25,000
+So the logs essentially tell you what happened, you know, at what time, like.
+
+830
+01:30:25,000 --> 01:30:30,000
+specific event, then you have the metrics that they kind of.
+
+831
+01:30:31,000 --> 01:30:37,000
+Essentially tell you in aggregate of frequently something happened or how bad it was.
+
+832
+01:30:38,000 --> 01:30:43,000
+So here, you know, it could be our p95 latency, right?
+
+833
+01:30:43,000 --> 01:30:44,000
+That triggered.
+
+834
+01:30:44,000 --> 01:30:48,000
+And then you have the traces, which is more specific.
+
+835
+01:30:48,000 --> 01:30:58,000
+So using that, you can see, you know, Which part of the system has kind of increased latency, right?
+
+836
+01:30:59,000 --> 01:31:01,000
+so um.
+
+837
+01:31:03,000 --> 01:31:14,000
+The nice thing is that um I mean, obviously, as usual, you can build all of these things, you know, in-house yourself if you want.
+
+838
+01:31:14,000 --> 01:31:18,000
+And a lot of, you know, the maybe the larger companies do.
+
+839
+01:31:19,000 --> 01:31:22,000
+But um there are also really um.
+
+840
+01:31:23,000 --> 01:31:29,000
+you know, good kind of vendor neutral options out there that you can use.
+
+841
+01:31:29,000 --> 01:31:33,000
+So like opentelemetry is one of those.
+
+842
+01:31:33,000 --> 01:31:36,000
+So here, this is kind of.
+
+843
+01:31:37,000 --> 01:31:40,000
+Showing you the difference in code, if you will, right?
+
+844
+01:31:40,000 --> 01:31:47,000
+So the top is what you don't want to do, because if you're the unlucky person waking up at 2:00 a.
+
+845
+01:31:47,000 --> 01:31:47,900
+m.
+
+846
+01:31:48,000 --> 01:31:53,000
+to a page, that top code doesn't give you anything to work with, right?
+
+847
+01:31:54,000 --> 01:31:56,000
+That essentially is giving you.
+
+848
+01:31:57,000 --> 01:32:02,000
+just one number, total number, and it's really useless.
+
+849
+01:32:02,000 --> 01:32:06,000
+And by the way, this is not by any means.
+
+850
+01:32:07,000 --> 01:32:19,791
+this particular example is made up, but what I'm telling you in terms of P95 and knowing where it happens, this is in fact a very common thing I've seen,
+
+851
+01:32:19,791 --> 01:32:33,000
+like, you know, especially, um, say at Amazon with, you know, shopping because the sla's are so tight that, you know, you cannot like have a slip essentially.
+
+852
+01:32:33,000 --> 01:32:40,000
+So, you know, the, like these triggers in terms of P95, um, like happen.
+
+853
+01:32:41,000 --> 01:32:45,000
+And, you know, the on-call has to go and figure out what is causing it.
+
+854
+01:32:46,000 --> 01:32:49,000
+Um, and without these traces, nobody knows.
+
+855
+01:32:49,000 --> 01:32:58,000
+These systems are so, so complex that, you know, there's no way one person or even one team.
+
+856
+01:32:58,000 --> 01:33:00,000
+can know what's going on, right?
+
+857
+01:33:01,000 --> 01:33:12,000
+So the traces are very essential, you know, and this whole opentelemetry here is, you know, the essentially the SDK you can use.
+
+858
+01:33:12,000 --> 01:33:21,000
+But point being that, for example, if we use opentelemetry, here you can see that you can, you know, kind of wrap the request.
+
+859
+01:33:22,000 --> 01:33:23,000
+You have this parent span.
+
+860
+01:33:24,000 --> 01:33:27,000
+And then each stage can have its own child span.
+
+861
+01:33:28,000 --> 01:33:41,000
+And you know, you can attach more information so that you know, you have like more kind of concrete information when you're trying to debug.
+
+862
+01:33:41,000 --> 01:33:50,000
+So it could be the prompt version, you know, maybe the retrieval top score, you know, the vllm token out, so on and so forth.
+
+863
+01:33:51,000 --> 01:33:55,000
+so you know these attributes are essentially em.
+
+864
+01:33:56,000 --> 01:34:06,000
+really helpful later on when anybody is trying to look at the traces and essentially debug the system.
+
+865
+01:34:13,000 --> 01:34:14,500
+So.
+
+866
+01:34:16,000 --> 01:34:20,000
+now that you know we have essentially the um.
+
+867
+01:34:21,000 --> 01:34:34,000
+ses now we can you know essentially look at these traces and let's say you know in our kind of made up example with the p95 you can now see exactly you know.
+
+868
+01:34:34,000 --> 01:34:35,000
+What has gone wrong?
+
+869
+01:34:36,000 --> 01:34:38,335
+Now, typically speaking,
+
+870
+01:34:38,335 --> 01:34:46,167
+when you see, you know, something happening in production, nine out of ten time,
+
+871
+01:34:46,167 --> 01:34:54,000
+I tend to do the same thing, is that you think the lld has done something wrong.
+
+872
+01:34:54,000 --> 01:35:00,000
+Like that, that's kind of the natural, you know, say, place where your mind wanders to.
+
+873
+01:35:01,000 --> 01:35:02,000
+It must be the lld.
+
+874
+01:35:03,000 --> 01:35:13,000
+But actually, like here, looking at these traces, you can see that, you know, the lld generation essentially took the same amount.
+
+875
+01:35:13,000 --> 01:35:16,000
+So clearly, that is not the issue.
+
+876
+01:35:16,000 --> 01:35:19,000
+Lld wasn't the culprit here.
+
+877
+01:35:20,000 --> 01:35:31,000
+So, you know, if you look now on the red bar, you see that the retrieval now went from 40 milliseconds to over two seconds.
+
+878
+01:35:31,000 --> 01:35:40,000
+So that's what really caused, you know, the issue or contributed to the latency change.
+
+879
+01:35:40,000 --> 01:35:41,000
+And.
+
+880
+01:35:42,000 --> 01:35:52,000
+let's say in this case, the reason could be that you know somebody there was a reindexing job at night and.
+
+881
+01:35:52,000 --> 01:35:59,000
+You know, after re-indexing, they forgot to actually re-enable the HNSW.
+
+882
+01:35:59,000 --> 01:36:12,000
+You remember that was kind of one of the retrieval, like approximate nearest neighbor retrieval algorithms that is used very frequently in production.
+
+883
+01:36:13,000 --> 01:36:17,000
+Let's say somebody forgot to re-enable that index.
+
+884
+01:36:17,000 --> 01:36:30,000
+Okay, so basically every question or every query that was coming in, instead of using that approximate algorithm, was using, let's say, a brute force scan.
+
+885
+01:36:31,000 --> 01:36:33,000
+like a retrieval um.
+
+886
+01:36:34,000 --> 01:36:40,000
+um of the table or the documents and so that's causing you know the delay.
+
+887
+01:36:45,000 --> 01:36:53,000
+Okay, now obviously, you know, traces are great um for you know debugging.
+
+888
+01:36:54,000 --> 01:37:01,000
+kind of the individual um issues or like in this case, we're looking at this slow request, right?
+
+889
+01:37:01,000 --> 01:37:02,000
+um.
+
+890
+01:37:03,000 --> 01:37:07,000
+but that's just kind of one side of the.
+
+891
+01:37:08,000 --> 01:37:19,000
+Coin, if you will, the other side is that you also need to have metrics to look at your entire sort of fleet and see how things are going.
+
+892
+01:37:20,000 --> 01:37:25,000
+So, you know, if you look at the code on top, this is from our lab.
+
+893
+01:37:26,000 --> 01:37:30,097
+Um, you know, you're reporting average latency here,
+
+894
+01:37:30,097 --> 01:37:39,000
+but that as we have discussed, you know, uh, quite a few times is actually not the right thing to look at, right?
+
+895
+01:37:39,000 --> 01:37:42,000
+We never look at averages, especially for latency.
+
+896
+01:37:43,000 --> 01:37:50,702
+Um, because, you know, If you have a few, say, fast cache hits, it could actually,
+
+897
+01:37:50,702 --> 01:38:00,000
+because you're averaging, it could kind of mask, you know, the tail latency for some of your users.
+
+898
+01:38:00,000 --> 01:38:06,000
+So, you know, that's why we kind of want to monitor the P95.
+
+899
+01:38:07,000 --> 01:38:14,000
+And here, you know, like what we're using or just an example.
+
+900
+01:38:14,000 --> 01:38:18,000
+Obviously there are other libraries you can use, but.
+
+901
+01:38:19,000 --> 01:38:31,899
+You know, you can, for example, use Prometheus and that, you know, the Prometheus client essentially gathers this information, the metrics essentially,
+
+902
+01:38:31,899 --> 01:38:36,000
+and then you can have this other library on top.
+
+903
+01:38:36,000 --> 01:38:41,000
+Now, all of these, needless to say, are sort of mock.
+
+904
+01:38:41,000 --> 01:38:54,000
+in our lab, but you know, in reality, if you actually use them, this grafana, you know, it's an open source visualization and alerting platform.
+
+905
+01:38:54,000 --> 01:38:58,000
+so it takes, you know, these raw.
+
+906
+01:38:58,000 --> 01:39:04,706
+Information, the telemetry information in and you know creates, for example,
+
+907
+01:39:04,706 --> 01:39:13,000
+this kind of mock, um, histograms that you see, you know, different information like the dash.
+
+908
+01:39:14,000 --> 01:39:23,016
+So this is one example of, you know, how you kind of not only you have the traces to look at individual failures,
+
+909
+01:39:23,016 --> 01:39:29,000
+you also have these histograms and dashboards to look at your entire fleet.
+
+910
+01:39:30,000 --> 01:39:39,000
+And... Honestly, like, depending on your em operation, you know, the scale you have, all of those.
+
+911
+01:39:41,000 --> 01:39:45,000
+War, I would say, is like child's play, right?
+
+912
+01:39:46,000 --> 01:39:58,000
+I'm sure a lot of you have dealt with, you know, systems that, or at least you can imagine that, you know, companies that are really, really large scale.
+
+913
+01:39:59,000 --> 01:40:07,000
+they have so many dashboards and each dashboard captures kind of like a different angle of the system.
+
+914
+01:40:07,000 --> 01:40:16,000
+so this we are here, we are just talking say about latency, but there are like a lot of different things that you know you need to monitor.
+
+915
+01:40:17,000 --> 01:40:29,088
+um, So, you know, like sometimes just knowing what you need to monitor for your application or where to look for these dashboards is not,
+
+916
+01:40:29,088 --> 01:40:32,000
+you know, the most obvious thing.
+
+917
+01:40:33,000 --> 01:40:34,500
+Let's just say.
+
+918
+01:40:36,000 --> 01:40:37,000
+Okay.
+
+919
+01:40:38,000 --> 01:40:44,841
+now um you know everything we talked about are kind of more like the obvious things
+
+920
+01:40:44,841 --> 01:40:53,000
+if you will like you know the latency spike those are obvious right but you know kind of a more um.
+
+921
+01:40:54,000 --> 01:40:58,000
+silent failure ah is the drift.
+
+922
+01:40:59,000 --> 01:41:00,000
+So.
+
+923
+01:41:01,000 --> 01:41:09,000
+you know, like, let's say, um, this is, you know, the scenario, uh, you.
+
+924
+01:41:09,000 --> 01:41:12,000
+You know, you look at the git log.
+
+925
+01:41:12,000 --> 01:41:14,000
+Nobody has committed anything.
+
+926
+01:41:14,000 --> 01:41:21,000
+Let's say for the last 4 weeks, you know, you look at your say kubernetes.
+
+927
+01:41:21,000 --> 01:41:23,000
+Nothing has changed in the last 30 days.
+
+928
+01:41:24,000 --> 01:41:27,000
+So at least from anything you can.
+
+929
+01:41:28,000 --> 01:41:41,000
+C, um, nothing has changed over the last month, but if we're looking at this, you know, groundedness, um, metric and the rate is clearly going down, right?
+
+930
+01:41:41,000 --> 01:41:45,000
+It went from 0.91 to 0.78 now.
+
+931
+01:41:46,000 --> 01:41:56,000
+traditionally, like you know, with traditional software, usually if you haven't touched the code, the system behavior shouldn't change.
+
+932
+01:41:56,000 --> 01:42:07,519
+But you know, as soon as you talk about AI and you know, especially with vllm, a lot of the behavior is impacted,
+
+933
+01:42:07,519 --> 01:42:17,000
+but by what goes on outside, like the world around, if you will, rather than the code itself.
+
+934
+01:42:18,000 --> 01:42:20,000
+and that's really what whole.
+
+935
+01:42:20,000 --> 01:42:24,000
+um drift monitoring is.
+
+936
+01:42:25,000 --> 01:42:26,000
+about and.
+
+937
+01:42:28,000 --> 01:42:28,900
+we.
+
+938
+01:42:29,000 --> 01:42:42,000
+could kind of break it into four different signals, the drift signals, um, mostly because you know each one kind of has a different fix from the other ones.
+
+939
+01:42:42,000 --> 01:42:46,000
+okay, so the first one is the data drift.
+
+940
+01:42:46,000 --> 01:42:49,000
+so you know if we think about our.
+
+941
+01:42:49,000 --> 01:42:55,000
+Um, acme agent, it could be that the question people are asking has changed.
+
+942
+01:42:55,000 --> 01:42:59,000
+Okay, so let's say a new topic has come about.
+
+943
+01:43:00,000 --> 01:43:06,000
+Uh, in fact, I'm sure you can all think, you know, back to when COVID started, for example, right?
+
+944
+01:43:07,000 --> 01:43:17,781
+Um, You know, the a lot of the questions that people would ask Google obviously was around COVID, like, you know, what's going on in their area, like how to prevent it,
+
+945
+01:43:17,781 --> 01:43:19,000
+so on and so forth.
+
+946
+01:43:19,000 --> 01:43:21,000
+So they're like, that's a shift, right?
+
+947
+01:43:21,000 --> 01:43:23,000
+That's a data drift in a way.
+
+948
+01:43:24,000 --> 01:43:26,000
+Then there is the concept drift.
+
+949
+01:43:26,000 --> 01:43:31,000
+So it could be that the question is the same, but the answer has changed.
+
+950
+01:43:31,000 --> 01:43:32,000
+So.
+
+951
+01:43:33,000 --> 01:43:42,333
+in our h r kind of you know example p t o example the h r could you know update the p t o policy
+
+952
+01:43:42,333 --> 01:43:47,000
+so now instead of 20 days it's 25 days right so.
+
+953
+01:43:48,000 --> 01:43:57,000
+Now, let's say if you had a golden test set that, you know, was testing on, you know, the 20 days, which was the old policy.
+
+954
+01:43:57,000 --> 01:44:09,000
+Um, you know, if you haven't updated your golden test set after this policy update, the model might pass that golden test set, but, you know, fail in.
+
+955
+01:44:09,000 --> 01:44:11,000
+um production.
+
+956
+01:44:12,000 --> 01:44:16,000
+Then we have the quote unquote embedding drift.
+
+957
+01:44:16,000 --> 01:44:20,000
+So you can imagine that you have new documents arriving.
+
+958
+01:44:20,000 --> 01:44:26,000
+You know, the corpus that you use for your rag system is essentially evolving.
+
+959
+01:44:27,000 --> 01:44:35,000
+And so you need to, you know, update your vector database and essentially reindex.
+
+960
+01:44:36,000 --> 01:44:47,000
+And that, you know, usually you can tell something is happening there if you're looking at recall at K, if it's decaying, that is sort of your cue.
+
+961
+01:44:48,000 --> 01:44:50,000
+And then there is a prompt drift.
+
+962
+01:44:51,000 --> 01:44:56,000
+This one I would say is honestly the hardest one to figure out.
+
+963
+01:44:57,000 --> 01:45:05,621
+you know, if somebody goes in and kind of change the prms a little bit, you know, whether it's in the config file or whatever,
+
+964
+01:45:05,621 --> 01:45:11,847
+and they don't go through the entire deployment pipeline, they kind of just jump, you know,
+
+965
+01:45:11,847 --> 01:45:23,000
+and let's say they just change a little itty bitty thing in the prompt that can really change the behavior and production and, you know, without anybody realizing.
+
+966
+01:45:24,000 --> 01:45:31,000
+So the point is if you don't know which one of these kind of four drift has happened, you know, you could be.
+
+967
+01:45:32,000 --> 01:45:34,000
+wasting a lot of time, you know.
+
+968
+01:45:36,000 --> 01:45:38,000
+sort of fixing the wrong thing.
+
+969
+01:45:38,000 --> 01:45:48,000
+So that could be, for example, like you know, trying to retrain your model when you all you need to do is essentially reindex your documents.
+
+970
+01:45:49,000 --> 01:45:51,000
+Okay, so.
+
+971
+01:45:52,000 --> 01:46:05,046
+no to capture, you know, the data drift, for example, automatically, um, you know, we we sort of discussed this before as well in the data pipelines,
+
+972
+01:46:05,046 --> 01:46:11,000
+but you can, you know, use psi, which is population stability index.
+
+973
+01:46:11,000 --> 01:46:19,000
+okay, so you have a baseline and you compare, you know, say this week's distribution to.
+
+974
+01:46:20,000 --> 01:46:29,000
+you know that baseline and here i've put kind of the rule of thumb for what people use is sort of you know um.
+
+975
+01:46:30,000 --> 01:46:33,000
+ses are kind of the numbers you can em.
+
+976
+01:46:35,000 --> 01:46:39,000
+decide you know if something has really shifted or not.
+
+977
+01:46:40,000 --> 01:46:48,000
+Now another thing is if you look at you know the kind of the bar chart here, you see that.
+
+978
+01:46:49,000 --> 01:46:52,000
+Sort of the drift in a way is actually seasonal.
+
+979
+01:46:53,000 --> 01:47:02,000
+So you can see that the percentage of questions like, you know, about the benefit enrollment jumps up, for example.
+
+980
+01:47:03,000 --> 01:47:11,000
+And that actually could make sense if you look at, you know, if it's like the open enrollment season, right?
+
+981
+01:47:11,000 --> 01:47:18,000
+Then it makes sense that people are looking at the benefit enrollment and that those questions would jump up.
+
+982
+01:47:18,000 --> 01:47:28,000
+But so the point I'm trying to make is that sometimes drift there is a drift, but it's not like it.
+
+983
+01:47:29,000 --> 01:47:37,000
+causing a degradation, but it's maybe it's a seasonal thing, but nonetheless, it is a drift and you should be aware of it.
+
+984
+01:47:38,000 --> 01:47:39,500
+So.
+
+985
+01:47:41,000 --> 01:47:48,000
+All right, now we kind of discussed metrics, traces and you know, the drift scores.
+
+986
+01:47:49,000 --> 01:47:55,000
+Now the question is, you know, how do we essentially keep track of them, right?
+
+987
+01:47:55,000 --> 01:47:59,000
+How do we create proper alerts and em.
+
+988
+01:48:00,000 --> 01:48:10,000
+you know, so that we don't constantly page the uncle for every little thing, and also they kind of have the information.
+
+989
+01:48:12,000 --> 01:48:16,000
+so I would say that and.
+
+990
+01:48:17,000 --> 01:48:21,000
+again this depends on you know um.
+
+991
+01:48:22,000 --> 01:48:32,000
+Your business, you know, you obviously you have to kind of um talk to people like you know maybe senior management to make sure that this is the right.
+
+992
+01:48:33,000 --> 01:48:36,000
+thing to do it for your use case, but.
+
+993
+01:48:37,000 --> 01:48:42,000
+one of the better kind of operational, I would say, lessons is.
+
+994
+01:48:43,000 --> 01:48:50,000
+Keeping paging the on call humans on what is considered user outcomes.
+
+995
+01:48:50,000 --> 01:48:55,000
+Okay, so what that means is.
+
+996
+01:48:56,000 --> 01:49:03,000
+Let's say your GPU maybe memory um usage is at 88 percent um.
+
+997
+01:49:04,000 --> 01:49:08,000
+or let's say a pot restarts, right?
+
+998
+01:49:09,000 --> 01:49:22,000
+If it's not, you know, impacting the user outcome, if it's not, you know, causing your p95 latency to breach, you know, the ses, then.
+
+999
+01:49:23,000 --> 01:49:27,000
+You don't really need to page anybody at that moment, right?
+
+1000
+01:49:27,000 --> 01:49:30,000
+Like, you know, you don't need to page on call at 2:00 a.
+
+1001
+01:49:31,000 --> 01:49:32,500
+m.
+
+1002
+01:49:33,000 --> 01:49:36,000
+for, you know, the GPU memory going to 88%.
+
+1003
+01:49:37,000 --> 01:49:43,000
+If, as I said, the user facing or the user outcomes are not getting impacted.
+
+1004
+01:49:45,000 --> 01:49:56,452
+Also, you know, um, a couple of things here that you can see in the code, um, that is sort of worth keeping in mind is,
+
+1005
+01:49:56,452 --> 01:50:08,000
+um, you know, you have the option of at least for this prometheus rule, you know, you can kind of specify a time window.
+
+1006
+01:50:08,000 --> 01:50:11,000
+so like, you know, here, let's say 15 minutes.
+
+1007
+01:50:12,000 --> 01:50:24,000
+so this is more like, okay, for if for this duration of time, you know, you see the metrics shifting, then create an alert, okay?
+
+1008
+01:50:25,000 --> 01:50:29,000
+um, and also, you know, like, um.
+
+1009
+01:50:30,000 --> 01:50:39,000
+Also, one of the information you want to pass on call engineer is like, what is the kind of first step to try, right?
+
+1010
+01:50:39,000 --> 01:50:42,000
+So like, here's this annotation side.
+
+1011
+01:50:42,000 --> 01:50:44,000
+This is kind of.
+
+1012
+01:50:44,000 --> 01:50:54,000
+giving the kind of maybe the beginning of the string, if you will, to the on-call engineer, so they have somewhere to start off.
+
+1013
+01:50:55,000 --> 01:50:56,500
+Okay.
+
+1014
+01:50:58,000 --> 01:51:00,000
+so this is.
+
+1015
+01:51:01,000 --> 01:51:12,000
+I don't know if I can call it a quick cheat sheet, but it's as close to a cheat sheet as it can get that you can, you know, potentially use.
+
+1016
+01:51:13,000 --> 01:51:19,000
+So, you know, essentially every one of these alerts.
+
+1017
+01:51:19,000 --> 01:51:24,000
+kind of maps to a specific step you want to take and also who's the owner.
+
+1018
+01:51:24,000 --> 01:51:26,000
+So we kind of discussed this.
+
+1019
+01:51:27,000 --> 01:51:34,000
+You always want to have proper owners because.
+
+1020
+01:51:34,000 --> 01:51:35,000
+I I.
+
+1021
+01:51:36,000 --> 01:51:47,000
+I'm assuming a lot of you have dealt with these scenarios, but when your system is very complex.
+
+1022
+01:51:47,000 --> 01:51:54,000
+just knowing the owner of a particular part of the system is no easy task.
+
+1023
+01:51:54,000 --> 01:52:05,589
+and em, In my experience, like you know, we would get a ticket, you know, like a a bug ticket,
+
+1024
+01:52:05,589 --> 01:52:12,000
+and after like a lot of debugging and going through.
+
+1025
+01:52:12,000 --> 01:52:19,000
+It we would realize that this wasn't like the bug wasn't even you know in our system.
+
+1026
+01:52:19,000 --> 01:52:24,000
+Whoever had opened the bug kind of had guessed the closest.
+
+1027
+01:52:25,000 --> 01:52:33,640
+thing or component they could come up with and they had opened you know the ticket with our team for example
+
+1028
+01:52:33,640 --> 01:52:39,000
+so point being that you know although it's easy to say you know um.
+
+1029
+01:52:40,000 --> 01:52:42,000
+kind of mapped alert to a named owner.
+
+1030
+01:52:42,000 --> 01:52:50,000
+It's not always the easiest thing, honestly, but at least trying your best to some extent is is a good start.
+
+1031
+01:52:51,000 --> 01:52:53,819
+Uh, so, you know, like, for example,
+
+1032
+01:52:53,819 --> 01:53:04,000
+if the ground, like the groundedness metric or recall at K, they decay, you know, a good guess is that it's probably a data issue.
+
+1033
+01:53:05,000 --> 01:53:08,000
+So, you know, maybe checking the.
+
+1034
+01:53:08,000 --> 01:53:22,649
+ingestion jobs or like the corpus change or you know does something need to be re-embedded in your vector database like these might be things to consider
+
+1035
+01:53:22,649 --> 01:53:26,000
+and so you can you know maybe then.
+
+1036
+01:53:26,000 --> 01:53:31,000
+route this issue to whether it's on call for the database.
+
+1037
+01:53:33,000 --> 01:53:43,000
+Another thing, you know, if you are in charge of these kind of dashboards is auditing the dashboards and making sure that they.
+
+1038
+01:53:44,000 --> 01:53:53,000
+ah first they are getting used and second um another thing in my experience at least is that.
+
+1039
+01:53:54,000 --> 01:53:57,000
+um, it's more of the other way around.
+
+1040
+01:53:57,000 --> 01:54:03,000
+You may be in your system and in your kind of component.
+
+1041
+01:54:04,000 --> 01:54:13,906
+um, counting on a certain dashboard that exists and then whoever the owner of the that dashboard is,
+
+1042
+01:54:13,906 --> 01:54:25,000
+they stop maintaining it without, you know, your team realizing and then what you're operating on is stale data.
+
+1043
+01:54:25,000 --> 01:54:27,000
+So it sort of goes both ways.
+
+1044
+01:54:27,000 --> 01:54:33,000
+Like that's my point is if you're relying on dashboards, making sure they're up to date and maintain.
+
+1045
+01:54:33,000 --> 01:54:39,686
+as well as you know, if you're creating dashboards, auditing, making sure that they are actually being used,
+
+1046
+01:54:39,686 --> 01:54:46,000
+because if they're not being used, it's kind of a waste of you know real estate to have them in a way.
+
+1047
+01:54:47,000 --> 01:54:48,000
+So.
+
+1048
+01:54:49,000 --> 01:54:59,000
+With that, we go to part 4, which is basically, you know, kind of closing the loop, if you will.
+
+1049
+01:54:59,000 --> 01:55:05,000
+So, you know, we we are going to kind of look at how.
+
+1050
+01:55:06,000 --> 01:55:16,000
+mlops can automate model refreshes and you know um kind of the changes that should go in production.
+
+1051
+01:55:19,000 --> 01:55:21,000
+so here um.
+
+1052
+01:55:22,000 --> 01:55:27,000
+You know, if you look at the kind of the top track versus the bottom one, right.
+
+1053
+01:55:27,000 --> 01:55:28,000
+em.
+
+1054
+01:55:29,000 --> 01:55:34,000
+I would say I make a statement, em.
+
+1055
+01:55:35,000 --> 01:55:42,000
+I would say with more hope than being certain, but you hope that most engineering teams.
+
+1056
+01:55:43,000 --> 01:55:49,000
+have a solid c i c d and the reason i say it's a hope is.
+
+1057
+01:55:49,000 --> 01:55:50,000
+um.
+
+1058
+01:55:51,000 --> 01:55:53,000
+It's not necessarily true.
+
+1059
+01:55:54,000 --> 01:55:57,000
+that you know, you hope that they have it.
+
+1060
+01:55:58,000 --> 01:56:07,000
+I have come across cases where, you know, you would think that there's a proper, you know, CI/CD in place, but there isn't.
+
+1061
+01:56:08,000 --> 01:56:15,000
+Let's say, you know, most of the time, you know, that kind of pipeline is in place.
+
+1062
+01:56:15,000 --> 01:56:24,000
+Okay, so if somebody pushes a commit, you know, that you have these tests that run and you have the container, it gets deployed, so on.
+
+1063
+01:56:25,000 --> 01:56:29,000
+So you know that that kind of is taken care of.
+
+1064
+01:56:29,000 --> 01:56:33,000
+But you know, at the bottom, you know, you're looking at.
+
+1065
+01:56:34,000 --> 01:56:38,000
+the drift score right you're looking at um.
+
+1066
+01:56:39,000 --> 01:56:42,000
+essentially the data drift we were discussing.
+
+1067
+01:56:42,000 --> 01:56:51,451
+So now if all you have is your cicd, like if that's the only automation pipeline you have, um,
+
+1068
+01:56:51,451 --> 01:57:00,700
+Essentially, you don't have any signal or anything to like if you're listening for a signal,
+
+1069
+01:57:00,700 --> 01:57:05,000
+if you will, to tell you you need a change.
+
+1070
+01:57:06,000 --> 01:57:09,000
+Okay, so the point is.
+
+1071
+01:57:09,000 --> 01:57:17,000
+What the point of this discussion is, is that you need another pipeline in addition to the CICD.
+
+1072
+01:57:18,000 --> 01:57:22,457
+And so that second pipeline is the continuous train,
+
+1073
+01:57:22,457 --> 01:57:33,000
+okay, which is, you know, once you you know kind of figure out that okay, like I, for example, let's say that you know the.
+
+1074
+01:57:33,000 --> 01:57:38,000
+The database or reindexing, reembedding, those are not the issue.
+
+1075
+01:57:38,000 --> 01:57:46,000
+And actually, the drift is genuinely coming from the model, and you need to update the model, right?
+
+1076
+01:57:46,000 --> 01:57:48,000
+So now this is where this continuous training.
+
+1077
+01:57:49,000 --> 01:57:51,000
+pipeline is relevant.
+
+1078
+01:57:52,000 --> 01:57:53,000
+so.
+
+1079
+01:57:54,000 --> 01:57:57,000
+you know, basically with cicd, right?
+
+1080
+01:57:58,000 --> 01:58:06,000
+with that pipeline, that gets usually triggered, well not usually, it gets triggered by code commits, right?
+
+1081
+01:58:06,000 --> 01:58:09,000
+so, you know, that's how it gets triggered.
+
+1082
+01:58:09,000 --> 01:58:14,000
+usually you have container images and, you know, you can gate.
+
+1083
+01:58:15,000 --> 01:58:20,000
+basically by unit test, integration test, those things, right.
+
+1084
+01:58:21,000 --> 01:58:27,000
+whereas with the continuous training, the trigger is usually the data.
+
+1085
+01:58:28,000 --> 01:58:35,954
+Okay, so you know, either it's a schedule that you have, you may have a new label data,
+
+1086
+01:58:35,954 --> 01:58:44,000
+or as you saw, like you've hit it like a threshold, like a drift threshold has been hit.
+
+1087
+01:58:45,000 --> 01:58:54,000
+Okay, so that's um kind of a different trigger than uh cicd essentially.
+
+1088
+01:58:55,000 --> 01:59:03,694
+And usually the this this data, like not the data set, sorry, the pipeline essentially, you know, it ships,
+
+1089
+01:59:03,694 --> 01:59:11,169
+what's being shipped is the model weight in these cases, the for example the vector indices,
+
+1090
+01:59:11,169 --> 01:59:21,000
+and what's gating this pipeline is the golden test set regression that said all of those tests that we already discussed.
+
+1091
+01:59:24,000 --> 01:59:27,000
+Okay, now em.
+
+1092
+01:59:28,000 --> 01:59:32,000
+you know, a lot of times, um, you know, in.
+
+1093
+01:59:33,000 --> 01:59:43,000
+teams and production, they do combine, you know, the triggers like these three triggers, and you can see it, you know, in the code as well.
+
+1094
+01:59:45,000 --> 01:59:55,000
+But again, that you know, you have to kind of look at your own use case, you know, and figure out what makes the most sense.
+
+1095
+01:59:55,000 --> 01:59:58,000
+Like you may have more or less than these triggers.
+
+1096
+01:59:59,000 --> 02:00:09,000
+But let's say, you know, ah you could have a weekly schedule to kind of keep things somewhat predictable um.
+
+1097
+02:00:10,000 --> 02:00:16,045
+and it might not be as necessary, like maybe nothing has changed every week,
+
+1098
+02:00:16,045 --> 02:00:24,000
+but since you're automating, it might be a worthwhile thing, although it's unnecessary occasionally.
+
+1099
+02:00:24,000 --> 02:00:26,000
+it's a useful thing to have.
+
+1100
+02:00:27,000 --> 02:00:29,000
+it could be that your data volume.
+
+1101
+02:00:30,000 --> 02:00:39,209
+has changed and that would trigger, you know, like for example, you have now 2000 new data samples,
+
+1102
+02:00:39,209 --> 02:00:46,000
+okay, or whatever that you would consider worth the effort of retraining.
+
+1103
+02:00:48,000 --> 02:00:55,000
+Or as I said, like, you know, it could be that if you're looking at the PSI, maybe that, you know, got triggered.
+
+1104
+02:00:56,000 --> 02:00:58,000
+So.
+
+1105
+02:00:59,000 --> 02:01:08,805
+just you know kind of going back to it, you know, when you combine these triggers, um, you know, first of all, you need to make sure there are owners, uh,
+
+1106
+02:01:08,805 --> 02:01:16,000
+so when something gets triggered, you know, who is responsible and you know, they so you can follow up with them.
+
+1107
+02:01:17,000 --> 02:01:21,000
+and also having kind of a um.
+
+1108
+02:01:21,000 --> 02:01:33,000
+A same cost ceiling, so that you know, because a lot of times you know noise also happens in real systems, right?
+
+1109
+02:01:34,000 --> 02:01:38,000
+So you kind of want to allow for that occasional.
+
+1110
+02:01:40,000 --> 02:01:41,000
+noise, if you will.
+
+1111
+02:01:41,000 --> 02:01:53,000
+So you know, kind of having that cost ceiling as well is important so that you know, don't constantly kind of.
+
+1112
+02:01:53,000 --> 02:01:56,000
+kick off expensive retraining jobs.
+
+1113
+02:02:01,000 --> 02:02:03,000
+now um.
+
+1114
+02:02:04,000 --> 02:02:12,000
+One thing is that, you know, continuous training doesn't always mean a full retraining.
+
+1115
+02:02:12,000 --> 02:02:12,900
+Okay.
+
+1116
+02:02:13,000 --> 02:02:18,000
+So again, this this could be that, you know, the documents change.
+
+1117
+02:02:18,000 --> 02:02:26,000
+So you're have to re-embed and re-index and that, you know, could be a fairly quick thing.
+
+1118
+02:02:26,000 --> 02:02:29,000
+That happens compared to a full retraining.
+
+1119
+02:02:29,000 --> 02:02:36,000
+I mean, not that by itself is an easy thing, but comparing it to a full model retrain.
+
+1120
+02:02:38,000 --> 02:02:48,000
+You know, if the, like going back to that fraud example, like if the base rate shifts and you have to adjust the threshold and recalibrate again.
+
+1121
+02:02:49,000 --> 02:02:53,000
+that's a fairly quick um thing that you can do.
+
+1122
+02:02:54,000 --> 02:02:56,000
+so that doesn't require full retraining.
+
+1123
+02:02:57,000 --> 02:03:03,000
+and as you know, we kind of discussed with the optimization, you know, um in the.
+
+1124
+02:03:04,000 --> 02:03:12,233
+I think it was week three that the kind of the whole parameter efficient fine-tuning methods that exist,
+
+1125
+02:03:12,233 --> 02:03:23,000
+even when you get to the point that you feel you have to retrain the model, at least start from those, you know, kind of more efficient.
+
+1126
+02:03:24,000 --> 02:03:25,000
+versions of training.
+
+1127
+02:03:25,000 --> 02:03:35,105
+So like you can use the lora adapter and only keep a full retraining as the absolute kind of last resort
+
+1128
+02:03:35,105 --> 02:03:42,295
+because that most of the time is not, especially with really large models,
+
+1129
+02:03:42,295 --> 02:03:45,000
+that's really not warranted.
+
+1130
+02:03:45,000 --> 02:03:46,000
+A lot of times.
+
+1131
+02:03:47,000 --> 02:03:57,000
+any of these other things can kind of get you to where you need to be instead of like a full long retraining of your base model.
+
+1132
+02:03:59,000 --> 02:04:08,000
+And also, you know, needless to say, the whole CT pipeline, you know, shouldn't do kind of auto deploy, right?
+
+1133
+02:04:08,000 --> 02:04:21,000
+Like, you know, you want to make sure that you have the candidate model, run it through the golden ses, regression, you know, wait for any approval gate.
+
+1134
+02:04:21,000 --> 02:04:22,000
+Like.
+
+1135
+02:04:22,000 --> 02:04:29,000
+All of the things, um, should be accounted for in this, um, kind of, um.
+
+1136
+02:04:29,000 --> 02:04:32,000
+Continuous training pipeline, you're automating.
+
+1137
+02:04:35,000 --> 02:04:38,000
+okay, so now, um.
+
+1138
+02:04:39,000 --> 02:04:41,000
+let's discuss um.
+
+1139
+02:04:42,000 --> 02:04:48,000
+The thing that I dislike the most, and that is the prompt.
+
+1140
+02:04:50,000 --> 02:05:02,000
+Reason being, it's so easy to change the prompt, and it has a lot of times the consequences of it are bigger than the small.
+
+1141
+02:05:03,000 --> 02:05:05,000
+weeks you make to the prompt.
+
+1142
+02:05:05,000 --> 02:05:06,000
+Okay.
+
+1143
+02:05:06,000 --> 02:05:12,549
+So I'm sure, you know, if I were to ask you to raise your hand, like, you know,
+
+1144
+02:05:12,549 --> 02:05:22,000
+if you've seen somebody tweak a prompt, you know, and kind of deploy it directly to, say, production or dashboard.
+
+1145
+02:05:23,000 --> 02:05:32,000
+um you you all have seen that like it it's a very easy thing to do um and a lot of times you know.
+
+1146
+02:05:32,000 --> 02:05:42,000
+people kind of just do it without like going through the full pipeline of like they don't think that the prompt.
+
+1147
+02:05:43,000 --> 02:05:49,969
+Um, is as consequential, especially if you're just tweaking a few things that maybe in their mind,
+
+1148
+02:05:49,969 --> 02:05:59,000
+they don't think it's worth, you know, kind of going through the whole pipeline and the whole song and dance before you deploy.
+
+1149
+02:06:00,000 --> 02:06:05,000
+And then the result of it is sometimes pretty, pretty bad.
+
+1150
+02:06:06,000 --> 02:06:08,000
+um so.
+
+1151
+02:06:08,000 --> 02:06:16,000
+The point is always treat prompt as its own kind of version artifact, okay?
+
+1152
+02:06:16,000 --> 02:06:20,000
+Not as kind of a, ah, it's a nice thing to have.
+
+1153
+02:06:20,000 --> 02:06:24,000
+We we should just kind of try to remember this is the prompt we used.
+
+1154
+02:06:24,000 --> 02:06:34,000
+Um, I think I mentioned this, um, and this is exactly why I don't like prd as much as um it um.
+
+1155
+02:06:35,000 --> 02:06:45,973
+it it took my team a long time to get to the point of realizing we needed like a proper versioning of prompts like
+
+1156
+02:06:45,973 --> 02:06:53,000
+because you know people would change one or two words here and there and.
+
+1157
+02:06:53,000 --> 02:06:59,000
+You honestly wouldn't think that would change the behavior of the model on aggregate a lot.
+
+1158
+02:06:59,000 --> 02:07:06,000
+And then we will see something changed and no one could remember what those two, three words were that we had changed.
+
+1159
+02:07:06,000 --> 02:07:16,000
+So as obvious as it is right now when I talk about it is, you know, when vllm came and everybody was like so eager to play with the prompts.
+
+1160
+02:07:17,000 --> 02:07:17,900
+it.
+
+1161
+02:07:18,000 --> 02:07:23,000
+wasn't on top of everybody's mind to kind of use a version control for prompts.
+
+1162
+02:07:24,000 --> 02:07:27,000
+Now I think it's gotten better, it's more disciplined.
+
+1163
+02:07:28,000 --> 02:07:29,000
+So.
+
+1164
+02:07:30,000 --> 02:07:35,000
+You know, with that, you want to have a registry kind of for the prd as well.
+
+1165
+02:07:35,000 --> 02:07:43,372
+So you know, you know what is kind of like the right production version of the prompt, what was the previous version so that,
+
+1166
+02:07:43,372 --> 02:07:49,600
+you know, just like everything else, you're able to audit it, know who's the owner, you know,
+
+1167
+02:07:49,600 --> 02:07:55,000
+if something happened, you know, you can kind of go back to the previous version.
+
+1168
+02:07:59,000 --> 02:08:01,000
+now um.
+
+1169
+02:08:03,000 --> 02:08:14,000
+Once you know you have essentially the version control and registry, then you know obviously you can have your prompt CI, right?
+
+1170
+02:08:14,000 --> 02:08:17,000
+Kind of like the CI/CD we were saying for prompt.
+
+1171
+02:08:20,000 --> 02:08:32,862
+So what that means is that if somebody tries to, you know, let's say change a prompt and they open a PR for changing it, that would essentially trigger,
+
+1172
+02:08:32,862 --> 02:08:42,000
+say, unit tests, maybe checking the recall at K, I don't know, groundedness, all of these you kind of check.
+
+1173
+02:08:42,000 --> 02:08:50,161
+And then, you know, In, let's say, if you're using GitHub, you basically, you know, have these gates, um,
+
+1174
+02:08:50,161 --> 02:08:57,000
+so that, you know, you only allow the merge of that new prompt if everything has passed.
+
+1175
+02:08:59,000 --> 02:09:07,000
+And another thing, and this the second point actually, I would go beyond just prompt.
+
+1176
+02:09:09,000 --> 02:09:14,246
+And I would say, again, it pains me to say, even in this day and age,
+
+1177
+02:09:14,246 --> 02:09:22,000
+you would think people wouldn't try to bypass like test failures in GitHub and kind of like overwrite.
+
+1178
+02:09:24,000 --> 02:09:25,000
+But I've actually seen it.
+
+1179
+02:09:26,000 --> 02:09:30,000
+It's, you know, I've seen it even within the last six months.
+
+1180
+02:09:31,000 --> 02:09:35,810
+Because, you know, when people are under pressure to, like, make it to a deadline or something,
+
+1181
+02:09:35,810 --> 02:09:43,000
+and you see these failures in some of the tests that, you know, automated tests in the GitHub, you're like, eh, you know, it's not a big deal.
+
+1182
+02:09:44,000 --> 02:09:46,000
+But it is a big deal.
+
+1183
+02:09:46,000 --> 02:09:48,000
+You know, there is a reason those tests are there.
+
+1184
+02:09:49,000 --> 02:09:49,900
+So.
+
+1185
+02:09:50,000 --> 02:10:00,946
+you know that this point as i said goes beyond just the prompt like you know you shouldn't allow the override in the github essentially
+
+1186
+02:10:00,946 --> 02:10:05,000
+um and you should go a step further that you know.
+
+1187
+02:10:06,000 --> 02:10:10,199
+Assuming that somebody manages to even do that,
+
+1188
+02:10:10,199 --> 02:10:15,338
+when it comes to promoting, you know, the say the prompt,
+
+1189
+02:10:15,338 --> 02:10:28,860
+the new version, to production, that you know piece of code before promoting also checks the you know kind of the evaluation score and all the things,
+
+1190
+02:10:28,860 --> 02:10:32,000
+so that there's a chance to reject.
+
+1191
+02:10:33,000 --> 02:10:42,000
+if you know somebody managed to overwrite, um, say that get up, um, failures and checking the code.
+
+1192
+02:10:45,000 --> 02:10:46,000
+Okay.
+
+1193
+02:10:47,000 --> 02:10:57,000
+Now let's say, you know, whether some new model prompt, whatever it's passing your offline test.
+
+1194
+02:10:58,000 --> 02:11:03,000
+And you know, your golden test set, regression, all of these.
+
+1195
+02:11:04,000 --> 02:11:10,000
+Now how do you put, you know, the new model or prompt in production?
+
+1196
+02:11:11,000 --> 02:11:17,000
+Clearly, everybody knows we don't just turn the switch to 100% of the traffic, right?
+
+1197
+02:11:18,000 --> 02:11:21,000
+So it's always staged.
+
+1198
+02:11:21,000 --> 02:11:28,000
+And... You know that a lot of times these are actually automated.
+
+1199
+02:11:29,000 --> 02:11:34,000
+You know, it's not like somebody has or an engineer sitting there going through these stages.
+
+1200
+02:11:34,000 --> 02:11:41,000
+They're actually automated, but you know, you have the shadow dom where you're.
+
+1201
+02:11:41,000 --> 02:11:44,000
+not even you know um.
+
+1202
+02:11:44,000 --> 02:11:52,000
+allowing the model to go in front of your kind of user.
+
+1203
+02:11:52,000 --> 02:12:01,000
+I mean, it's just you're copying some of the live traffic and pushing it through the new model and looking at how it's performing.
+
+1204
+02:12:02,000 --> 02:12:06,000
+So it's kind of like a dress rehearsal for the model.
+
+1205
+02:12:08,000 --> 02:12:15,000
+And it's good because it helps, you know, catch some of the kind of maybe crashes.
+
+1206
+02:12:16,000 --> 02:12:18,000
+I don't know, some of the surprises in a way.
+
+1207
+02:12:18,000 --> 02:12:20,000
+It really is a good thing to do.
+
+1208
+02:12:22,000 --> 02:12:32,959
+If that goes well, then, you know, you can go for the canary release, which is like you allow five, say five percent of the real traffic through,
+
+1209
+02:12:32,959 --> 02:12:35,000
+then ramp it up 25 percent.
+
+1210
+02:12:36,000 --> 02:12:38,000
+and you kind of keep an eye on.
+
+1211
+02:12:39,000 --> 02:12:44,000
+uh, you know, how uh your metrics, online metrics are going.
+
+1212
+02:12:45,000 --> 02:12:52,000
+uh, like kind of looking at the dashboards um that are monitoring your um sort of fleet.
+
+1213
+02:12:53,000 --> 02:12:58,000
+And you know, once everything is fine and you know, looks.
+
+1214
+02:12:58,000 --> 02:13:04,000
+as much as you can tell normal, then you can promote 100% of the traffic.
+
+1215
+02:13:06,000 --> 02:13:17,586
+And even then, it's, you know, sort of common practice that the previous version kind of stays online, quote unquote, it's warm,
+
+1216
+02:13:17,586 --> 02:13:27,000
+so that if something happens, you can roll back quickly, because you don't want to like, you know, take.
+
+1217
+02:13:28,000 --> 02:13:33,000
+forty five minutes or whatever it takes for a model to come online for a rollback.
+
+1218
+02:13:36,000 --> 02:13:45,000
+Okay, so this is kind of like an example of, you know, how a promotion kind of could look like.
+
+1219
+02:13:45,000 --> 02:13:52,500
+Okay, so you have this kind of a checklist, you have your offline and online signals,
+
+1220
+02:13:52,500 --> 02:14:00,000
+you know, you have 100% pass on your regression, which is, as you know, we discussed.
+
+1221
+02:14:00,000 --> 02:14:06,000
+you want to make sure your regression ses and whatever the red teaming.
+
+1222
+02:14:07,000 --> 02:14:12,000
+that you know your team did those all pass 100%.
+
+1223
+02:14:12,000 --> 02:14:25,000
+You have your um you know say groundedness for your golden set that's above some bar that you have set like 0.9%, 0.95, whatever.
+
+1224
+02:14:26,000 --> 02:14:28,000
+um, you know, the.
+
+1225
+02:14:29,000 --> 02:14:35,000
+Canary, say, comes down rate is reasonable, p95 latency, everything is fine.
+
+1226
+02:14:35,000 --> 02:14:40,000
+And then you say, okay, you know, everything is fine.
+
+1227
+02:14:40,000 --> 02:14:45,000
+Let's, you know, turn 100% of the traffic on.
+
+1228
+02:14:47,000 --> 02:14:51,000
+And what this says three old failures are back.
+
+1229
+02:14:51,000 --> 02:14:57,141
+This means if even if like let's say one, two, three, whatever, a very,
+
+1230
+02:14:57,141 --> 02:15:07,000
+very tiny number of the regression tests are not passing, you can't just say, oh, it's only one or two, it's okay.
+
+1231
+02:15:07,000 --> 02:15:07,900
+It's not okay.
+
+1232
+02:15:08,000 --> 02:15:10,000
+You always need to make sure those.
+
+1233
+02:15:10,000 --> 02:15:17,000
+ses at 100% because those are known failures that it should not repeat itself again.
+
+1234
+02:15:21,000 --> 02:15:24,000
+Okay, and then, you know, this is kind of the rollback.
+
+1235
+02:15:25,000 --> 02:15:33,327
+You know, if you have the version, you know, the model registry, prompt registry, all of those things, you know,
+
+1236
+02:15:33,327 --> 02:15:45,000
+when you have set them up properly, you can see that the rolling back is now simple, because it's kind of, you're just sort of moving the pointer, right, to.
+
+1237
+02:15:45,000 --> 02:15:47,000
+Um, what should be the production?
+
+1238
+02:15:47,000 --> 02:15:52,000
+Like, you know, if you're rolling back now, the production version becomes the previous version.
+
+1239
+02:15:52,000 --> 02:15:54,000
+So it's just, you know, changing that pointer.
+
+1240
+02:15:55,000 --> 02:16:04,000
+Uh, and nobody is scrambling around trying to figure out, you know, what model was used before, what happened, none of those things.
+
+1241
+02:16:04,000 --> 02:16:09,000
+So this is kind of like having a very clean, uh, way of.
+
+1242
+02:16:10,000 --> 02:16:13,000
+rolling back when something goes wrong.
+
+1243
+02:16:15,000 --> 02:16:17,000
+and also another thing ah.
+
+1244
+02:16:18,000 --> 02:16:28,000
+which I've seen actually this done, you know, frequently is even having a rehearsal for the rollback, right?
+
+1245
+02:16:28,000 --> 02:16:30,000
+Because.
+
+1246
+02:16:31,000 --> 02:16:33,000
+you you want to make sure that.
+
+1247
+02:16:34,000 --> 02:16:40,000
+Everybody knows what, you know, they should do when there's a need to roll back.
+
+1248
+02:16:40,000 --> 02:16:42,000
+Okay, like the steps are clear.
+
+1249
+02:16:42,000 --> 02:16:53,000
+Everybody is like aligned because, you know, that it could be that the engineer that's actually deploying it or turning the traffic on 100%.
+
+1250
+02:16:54,000 --> 02:16:56,000
+Is not going to be the one that's there.
+
+1251
+02:16:56,000 --> 02:16:59,000
+Let's say when something happens and you have to roll back.
+
+1252
+02:16:59,000 --> 02:17:07,000
+So that script, if you will, for rolling back, it should be rehearsed like it should be very clear.
+
+1253
+02:17:08,000 --> 02:17:14,000
+So everybody knows that if at 2 am, you have to roll back, what do you do?
+
+1254
+02:17:14,000 --> 02:17:17,000
+Okay, so that that's actually really important.
+
+1255
+02:17:19,000 --> 02:17:20,000
+alright.
+
+1256
+02:17:22,000 --> 02:17:33,000
+So this is kind of, you know, wrapping up part 4 and this is, you know, what we will see in the lab, you know, the live walkthrough.
+
+1257
+02:17:35,000 --> 02:17:39,000
+Essentially, this is kind of the continuous training gate.
+
+1258
+02:17:39,000 --> 02:17:42,000
+Okay, so you kind of can see that.
+
+1259
+02:17:44,000 --> 02:17:53,000
+the whole decision for promoting, you know, to production is essentially a deterministic decision, right?
+
+1260
+02:17:53,000 --> 02:18:00,000
+It's kind of looking at all the scores against the thresholds, you know, logging decisions.
+
+1261
+02:18:01,000 --> 02:18:08,000
+So it's all very clear and, you know, it's everything that we discuss is kind of.
+
+1262
+02:18:08,000 --> 02:18:09,000
+There.
+
+1263
+02:18:10,000 --> 02:18:15,000
+And you know, either it, if everything passes, it will promote.
+
+1264
+02:18:16,000 --> 02:18:22,000
+So it will go through the shadow canary full or it says it should roll back.
+
+1265
+02:18:22,000 --> 02:18:27,697
+Now, needless to say, in our, you know, lab walkthrough, these are all mocked,
+
+1266
+02:18:27,697 --> 02:18:35,000
+but you know, the structure of the code and everything stays the same when you're dealing with real.
+
+1267
+02:18:35,000 --> 02:18:36,000
+production.
+
+1268
+02:18:38,000 --> 02:18:39,000
+Okay.
+
+1269
+02:18:39,000 --> 02:18:47,000
+with that, let's do a quick recap and then we can go to the live.
+
+1270
+02:18:47,000 --> 02:18:48,000
+so.
+
+1271
+02:18:49,000 --> 02:18:59,000
+Let's just say if you forget everything I said in the last 2 hours and 20 minutes, just kind of remember these 3 things.
+
+1272
+02:19:01,000 --> 02:19:02,000
+So first is.
+
+1273
+02:19:03,000 --> 02:19:16,000
+If you only evaluate everything on a happy path, single turn, you may end up with a dashboard that looks really good.
+
+1274
+02:19:18,000 --> 02:19:25,000
+But when you put it in front of customers, when there's multi-turn involved, then it could get.
+
+1275
+02:19:25,000 --> 02:19:28,000
+You know, um, kind of really messed up.
+
+1276
+02:19:28,000 --> 02:19:30,382
+So you want to make sure, you know,
+
+1277
+02:19:30,382 --> 02:19:41,000
+when you're discussing agents and, you know, these kind of scenarios where you could have multi-turn and tool use, um, you kind of bake that into your test.
+
+1278
+02:19:42,000 --> 02:19:53,000
+Uh, the second one is, you know, uh, having the continuous training pipeline without, you know, having a tested rollback.
+
+1279
+02:19:54,000 --> 02:20:04,000
+Okay, so it is, you know, very possible that the model refresh after all the tests and everything you've done.
+
+1280
+02:20:04,000 --> 02:20:08,000
+it still could you know um.
+
+1281
+02:20:09,000 --> 02:20:18,000
+run into some issue in production and you should be able to roll back to the functioning version very quickly.
+
+1282
+02:20:18,000 --> 02:20:29,000
+So you know, basically rehearsing the rollback process and also having you know kind of the previous version warm is important.
+
+1283
+02:20:30,000 --> 02:20:36,000
+And then the third one is you know um essentially building dashboards just because they look good.
+
+1284
+02:20:36,000 --> 02:20:40,000
+Because if if they're dashboards that people are not really.
+
+1285
+02:20:41,000 --> 02:20:51,667
+using for you know kind of looking at the quality potentially paging if something gets triggered you know it's basically useless
+
+1286
+02:20:51,667 --> 02:21:05,000
+so you know you essentially want to make sure that you know if you have these dashboards and you're kind of tracking things there are outcome based alerts that.
+
+1287
+02:21:05,000 --> 02:21:12,000
+You know, em, when they get triggered, you know, there is an owner and what is the concrete first step to.
+
+1288
+02:21:15,000 --> 02:21:20,000
+Okay, now this is kind of how far we have come.
+
+1289
+02:21:21,000 --> 02:21:31,000
+So you know, you can kind of see how every week we are essentially putting more meat on the skeleton, if you will.
+
+1290
+02:21:31,000 --> 02:21:34,000
+So you know, week one is the.
+
+1291
+02:21:35,000 --> 02:21:38,000
+You know, white part, which is not much.
+
+1292
+02:21:38,000 --> 02:21:44,000
+Then week two, we added, you know, the whole ingestion, retrieval, those things.
+
+1293
+02:21:44,000 --> 02:21:49,000
+Week three, we kind of discuss caching, routing, serving, those things.
+
+1294
+02:21:49,000 --> 02:21:53,000
+And today we added sort of the orange boxes.
+
+1295
+02:21:53,000 --> 02:21:54,000
+Yeah.
+
+1296
+02:21:54,000 --> 02:21:58,000
+Okay, so now we sort of have the evaluation.
+
+1297
+02:21:59,000 --> 02:22:08,000
+Um, so now we are getting closer and closer to what like a real production grade AI platform would look like.
+
+1298
+02:22:09,000 --> 02:22:10,000
+and then.
+
+1299
+02:22:10,000 --> 02:22:21,000
+you know essentially uh this will you know be where we are going um for week five so you know.
+
+1300
+02:22:22,000 --> 02:22:27,000
+Essentially, right now, we just said the model is doing the right thing, all of those, right?
+
+1301
+02:22:28,000 --> 02:22:34,000
+But we haven't put anything in place in terms of actual security, right?
+
+1302
+02:22:34,000 --> 02:22:45,000
+The access control, you know, and all of the other more security, privacy related things and governance, all of those.
+
+1303
+02:22:45,000 --> 02:22:48,000
+So that's basically.
+
+1304
+02:22:48,000 --> 02:22:50,000
+but we will do next.
+
+1305
+02:22:50,000 --> 02:22:58,000
+ses and with that we are going to go to the live build.
+
+1306
+02:22:59,000 --> 02:23:04,000
+Let's take a four minute break at seven twenty six.
+
+1307
+02:23:04,000 --> 02:23:08,000
+We'll get started at seven thirty with the.
+
+1308
+02:23:09,000 --> 02:23:11,000
+lab walkthrough.
+
+1309
+02:23:12,000 --> 02:23:20,000
+If you already have the code set up, great.
+
+1310
+02:23:20,000 --> 02:23:26,000
+If not, you can grab it and we'll get started in four minutes.
+
+1311
+02:23:26,000 --> 02:23:27,000
+Okay.
+
+1312
+02:23:29,000 --> 02:23:30,500
+right.
+
+1313
+02:27:21,000 --> 02:27:25,000
+okay, let's get started.
+
+1314
+02:27:26,000 --> 02:27:30,000
+making sure right so um.
+
+1315
+02:27:32,000 --> 02:27:41,000
+Like, you know, every week on one side, you know, I have kind of the server and obviously everything is running locally.
+
+1316
+02:27:42,000 --> 02:27:46,000
+This this was, you know, maybe a real scenario.
+
+1317
+02:27:46,000 --> 02:27:49,000
+This would be a remote endpoint.
+
+1318
+02:27:49,000 --> 02:27:51,000
+You would, you know, em.
+
+1319
+02:27:51,000 --> 02:27:52,000
+codeact.
+
+1320
+02:27:53,000 --> 02:28:01,000
+Okay, so now the first thing is, um, you know, looking at uh the golden uh data set.
+
+1321
+02:28:01,000 --> 02:28:05,000
+Okay, so let's take a quick look at this.
+
+1322
+02:28:06,000 --> 02:28:15,179
+So, you know, This is the kind of golden data set that I was telling you is super simple,
+
+1323
+02:28:15,179 --> 02:28:29,000
+but you know, the point of it is that it kind of gives the questions that you know would be asked, like what are the relevant sources.
+
+1324
+02:28:29,000 --> 02:28:30,000
+um.
+
+1325
+02:28:30,000 --> 02:28:41,000
+and it should like you know include what it should include for sure like must include um so you know kind of um.
+
+1326
+02:28:42,000 --> 02:28:44,000
+ses are em um.
+
+1327
+02:28:45,000 --> 02:28:46,000
+golden test set.
+
+1328
+02:28:46,000 --> 02:28:53,000
+Okay, so and as I said, this is not an easy thing to necessarily create.
+
+1329
+02:28:53,000 --> 02:28:57,000
+This might look simple in like real systems.
+
+1330
+02:28:57,000 --> 02:29:03,000
+It requires you know, you the engineers to kind of think through.
+
+1331
+02:29:03,000 --> 02:29:05,000
+What are some of the.
+
+1332
+02:29:06,000 --> 02:29:08,000
+things that people could ask.
+
+1333
+02:29:09,000 --> 02:29:15,000
+And so, you know, it's not always very straightforward.
+
+1334
+02:29:17,000 --> 02:29:21,884
+And actually, in my experience, a lot of times we have started with like a given,
+
+1335
+02:29:21,884 --> 02:29:29,000
+like we have created a golden test set and over time we have realized that, oh, maybe this wasn't, you know, the best.
+
+1336
+02:29:30,000 --> 02:29:35,000
+We have to like, you know, updated, you know, and so on and so forth.
+
+1337
+02:29:35,000 --> 02:29:39,000
+So it's in a way, it's a living data set, I would say.
+
+1338
+02:29:39,000 --> 02:29:47,000
+But you know, these are the questions that we will be assessing our models based off of.
+
+1339
+02:29:48,000 --> 02:29:49,000
+And.
+
+1340
+02:29:50,000 --> 02:29:51,463
+you know, as i said,
+
+1341
+02:29:51,463 --> 02:30:02,000
+it's it kind of the golden test set is a difference between saying something worked in demo and you know something actually works in production.
+
+1342
+02:30:03,000 --> 02:30:10,000
+and i have a kind of a funny um story i i want to share with you because it.
+
+1343
+02:30:10,000 --> 02:30:21,000
+It kind of goes to the point of the, you know, golden test set should include everything and not just be good for demo.
+
+1344
+02:30:22,000 --> 02:30:29,399
+So, you know, one of the things we were working on a couple of years ago,
+
+1345
+02:30:29,399 --> 02:30:37,000
+Amazon, like you know we were going to demo to a very very senior level um.
+
+1346
+02:30:38,000 --> 02:30:40,000
+person and.
+
+1347
+02:30:41,000 --> 02:30:51,000
+Everybody knew that that person had a few queries that they always like to test for, you know, when they were shopping.
+
+1348
+02:30:51,000 --> 02:30:54,000
+And like it was a very well known.
+
+1349
+02:30:54,000 --> 02:31:00,000
+And the funniest part was those queries were also very specific, like they weren't.
+
+1350
+02:31:00,000 --> 02:31:05,910
+things that you know you would say air fryer or some something that you know you would typically like
+
+1351
+02:31:05,910 --> 02:31:11,000
+if you were to sit down and come up with a golden test that you you wouldn't put those.
+
+1352
+02:31:12,000 --> 02:31:15,000
+There were like a handful like four of these kind of questions.
+
+1353
+02:31:16,000 --> 02:31:22,000
+And the running joke had become that our golden test should be those four questions only because.
+
+1354
+02:31:23,000 --> 02:31:34,000
+That like that was how you know that senior person was always assessing how good the solution was.
+
+1355
+02:31:34,000 --> 02:31:36,000
+It was based on those four.
+
+1356
+02:31:36,000 --> 02:31:43,000
+So you know, in a funny way, you could have hard coded the answers without a model.
+
+1357
+02:31:44,000 --> 02:31:46,000
+And you could have had a really good demo.
+
+1358
+02:31:47,000 --> 02:31:50,000
+And you know, you would have probably gotten a thumbs up that, oh, this is great.
+
+1359
+02:31:50,000 --> 02:31:51,000
+Go ahead.
+
+1360
+02:31:51,000 --> 02:31:56,000
+But in reality, like, it was only those four.
+
+1361
+02:31:56,000 --> 02:32:05,000
+And like, you know, just because a demo does a good job or passes, it doesn't even necessarily mean you have anything in the background.
+
+1362
+02:32:05,000 --> 02:32:11,000
+You could like, if you know ahead of time what that person likes or wants out of that demo.
+
+1363
+02:32:11,000 --> 02:32:13,000
+You just hardcore the answers.
+
+1364
+02:32:13,000 --> 02:32:17,565
+And it was just a very funny kind of a thing that, you know,
+
+1365
+02:32:17,565 --> 02:32:27,000
+everybody knew those four things were things that were always going to get kind of tested to see how good the new model was.
+
+1366
+02:32:27,000 --> 02:32:32,000
+So with that, let's go to.
+
+1367
+02:32:33,000 --> 02:32:36,000
+basically um.
+
+1368
+02:32:37,000 --> 02:32:39,000
+the rest of the commands.
+
+1369
+02:32:40,000 --> 02:32:49,000
+So, you know, this one is basically that prompt A, you know, trying to evaluate it.
+
+1370
+02:32:49,000 --> 02:32:53,000
+So remember, you know, the prompt A and prompt B.
+
+1371
+02:32:54,000 --> 02:33:01,000
+So this is, you know, an example of actually running evaluation, say, on the prompt.
+
+1372
+02:33:01,000 --> 02:33:08,000
+So you can see this is prompt A, the metrics for it is recall at three and groundness.
+
+1373
+02:33:10,000 --> 02:33:19,000
+These are the details, just basically giving you the question, if the recall is okay, if it's grounded, the answer, preview, so on.
+
+1374
+02:33:20,000 --> 02:33:22,000
+Okay, so you can see this is for.
+
+1375
+02:33:23,000 --> 02:33:26,000
+from the em okay now.
+
+1376
+02:33:27,000 --> 02:33:31,210
+With prompt B, if you remember, we had them side by side,
+
+1377
+02:33:31,210 --> 02:33:40,000
+and at least, you know, from recall at 3, they looked the same, but you know, prompt B was clearly not the best, right?
+
+1378
+02:33:40,000 --> 02:33:41,000
+So that's right here.
+
+1379
+02:33:42,000 --> 02:33:47,000
+So we run the same evaluation now this time with prompt B version.
+
+1380
+02:33:49,000 --> 02:33:53,000
+And the result, you know, prompt B, there's your metrics.
+
+1381
+02:33:54,000 --> 02:34:02,000
+And so notice how recall at three is still fine, but what's, you know, now failing is the groundedness, right?
+
+1382
+02:34:02,000 --> 02:34:09,000
+So you can kind of see here, I mean, obviously these are all kind of made up, right?
+
+1383
+02:34:09,000 --> 02:34:13,000
+Because we are sort of saying ignore documents, right?
+
+1384
+02:34:13,000 --> 02:34:18,167
+This is mocked, but essentially it gets the point across that,
+
+1385
+02:34:18,167 --> 02:34:30,984
+okay, your evaluation is giving you very kind of detailed example of how this, you know, like it's running all examples and the recall is okay for these,
+
+1386
+02:34:30,984 --> 02:34:34,000
+but all three questions are kind of.
+
+1387
+02:34:35,000 --> 02:34:40,000
+you know em not ground okay so.
+
+1388
+02:34:40,000 --> 02:34:49,000
+That's why, you know, in real system, you need to look at every all these different metrics uh in conjunction with each other.
+
+1389
+02:34:49,000 --> 02:34:54,000
+And you can't just say one is good, so we could kind of um move on.
+
+1390
+02:34:55,000 --> 02:34:56,000
+okay.
+
+1391
+02:34:58,000 --> 02:35:04,000
+Now, the second thing that we discussed was kind of the tool use.
+
+1392
+02:35:04,000 --> 02:35:08,000
+So there is a code for the tool use evaluation.
+
+1393
+02:35:09,000 --> 02:35:16,000
+So with this, you know, you can kind of see there is the tool use accuracy.
+
+1394
+02:35:16,000 --> 02:35:21,000
+And notice that when every time I run these things, like.
+
+1395
+02:35:21,000 --> 02:35:24,000
+You know, you also see on the back end, right?
+
+1396
+02:35:24,000 --> 02:35:25,000
+Like some of these.
+
+1397
+02:35:26,000 --> 02:35:33,222
+So just like the ones, not this one particularly, but if you're running this, notice that, you know,
+
+1398
+02:35:33,222 --> 02:35:39,000
+when you do ingest or some of these other like, you know, when you're doing the.
+
+1399
+02:35:40,000 --> 02:35:41,000
+Wow.
+
+1400
+02:35:42,000 --> 02:35:46,000
+hero basically or for me is invoke rest method.
+
+1401
+02:35:46,000 --> 02:35:49,000
+You will see it there, so just keep an eye on that yourself.
+
+1402
+02:35:51,000 --> 02:35:56,000
+Okay, so here you know we have the multi turn continue to pass.
+
+1403
+02:35:56,000 --> 02:36:03,000
+So remember this is kind of like keeping track of the context and making sure everything you know makes sense.
+
+1404
+02:36:04,000 --> 02:36:11,000
+Um, you know, here you have basically, you know, the tool use cases.
+
+1405
+02:36:12,000 --> 02:36:19,590
+uh, then, you know, this one here is kind of testing if it remembered the previous answer,
+
+1406
+02:36:19,590 --> 02:36:26,000
+whether it's true or not, because, you know, um, how many pto days do i get?
+
+1407
+02:36:27,000 --> 02:36:28,000
+can unused days roll over?
+
+1408
+02:36:28,000 --> 02:36:29,000
+so on.
+
+1409
+02:36:29,000 --> 02:36:30,000
+so this is kind of.
+
+1410
+02:36:31,000 --> 02:36:36,000
+remembering the em history of the conversation okay.
+
+1411
+02:36:40,000 --> 02:36:49,000
+Alright, and there's also this note that it says you require tool use and multi-turn eval, not just single-turn, right?
+
+1412
+02:36:49,000 --> 02:36:53,000
+This is just reiterating that it's important to.
+
+1413
+02:36:53,000 --> 02:36:56,000
+look at both of these em together.
+
+1414
+02:36:57,000 --> 02:36:58,000
+or em.
+
+1415
+02:36:59,000 --> 02:37:05,000
+Now let's, you know, ingest our simple documents.
+
+1416
+02:37:07,000 --> 02:37:13,000
+And I don't think I have these documents zipped again.
+
+1417
+02:37:13,000 --> 02:37:19,000
+These are the same exact ones we used last week, and I think the week before.
+
+1418
+02:37:19,000 --> 02:37:23,000
+So you should already have it, you know, and.
+
+1419
+02:37:23,000 --> 02:37:28,000
+we just basically run the ingests and there's only three simple.
+
+1420
+02:37:29,000 --> 02:37:30,000
+it's not even document.
+
+1421
+02:37:30,000 --> 02:37:33,000
+it's like one paragraph and you get three chunks.
+
+1422
+02:37:34,000 --> 02:37:42,000
+now, if you look here, you also see that, you know, the ingest request came in and the result was okay.
+
+1423
+02:37:42,000 --> 02:37:42,900
+and.
+
+1424
+02:37:43,000 --> 02:37:44,000
+That's what we see here.
+
+1425
+02:37:45,000 --> 02:37:56,000
+Okay, so now that kind of creates our essentially vector database, and we are ready to now post questions and have our rag pipeline give us the answer.
+
+1426
+02:37:58,000 --> 02:37:59,500
+So.
+
+1427
+02:38:00,000 --> 02:38:07,000
+We ask here, um, question how many PTO days do full time employees here?
+
+1428
+02:38:07,000 --> 02:38:12,000
+And we are specifically saying use prompt A, okay, this version.
+
+1429
+02:38:13,000 --> 02:38:23,000
+So this is to kind of show you that, you know, in production, like how a good prompt behaves versus a bad one, okay?
+
+1430
+02:38:24,000 --> 02:38:28,000
+so here you see, you know, the prd gave the answer.
+
+1431
+02:38:29,000 --> 02:38:31,000
+there is the citations.
+
+1432
+02:38:31,000 --> 02:38:39,000
+now, Notice, and I kind of pointed this out before as well, like in the previous labs that we did.
+
+1433
+02:38:39,000 --> 02:38:45,000
+But since we have like three very simple paragraphs as our documents, right?
+
+1434
+02:38:45,000 --> 02:38:52,000
+And the way we ingested, we just did, you know, we didn't chunk into smaller.
+
+1435
+02:38:53,000 --> 02:38:56,000
+components essentially each document has become its own chunk.
+
+1436
+02:38:57,000 --> 02:39:06,000
+You can kind of see that the relevance score for each document, like the first one that is kind of relevant gets a high one and then these two.
+
+1437
+02:39:07,000 --> 02:39:10,775
+So that's why when we are doing, you know, um,
+
+1438
+02:39:10,775 --> 02:39:20,787
+the sources and I think in the code like the default is to use up to three sources basically is showing all of these right
+
+1439
+02:39:20,787 --> 02:39:34,000
+but clearly the engineering spec or security access policy don't have anything relevant to the answer in reality is really the first chunk that's relevant right.
+
+1440
+02:39:34,000 --> 02:39:39,000
+and also look at the latency okay now.
+
+1441
+02:39:39,000 --> 02:39:42,000
+if we run the same.
+
+1442
+02:39:42,000 --> 02:39:49,000
+curl command and basically the same question, but we are saying use prompt b.
+
+1443
+02:39:50,000 --> 02:39:55,000
+now this is the one that you know, but basically is kind of.
+
+1444
+02:39:55,000 --> 02:40:02,000
+Forcing the em not to use what was retrieved essentially just to demonstrate.
+
+1445
+02:40:03,000 --> 02:40:07,000
+So that's why you see this kind of a vague answer essentially.
+
+1446
+02:40:08,000 --> 02:40:12,000
+Now you still see that the citations are there.
+
+1447
+02:40:12,000 --> 02:40:23,000
+So again, this goes back to the whole discussion that when we were looking at recall at three, For these two prompts, they both had one, right?
+
+1448
+02:40:23,000 --> 02:40:25,000
+Because the retriever didn't change.
+
+1449
+02:40:26,000 --> 02:40:28,000
+The only thing that has changed is the prompt.
+
+1450
+02:40:28,000 --> 02:40:34,000
+So now if we look at the grounded, obviously it's not grounded, grounded.
+
+1451
+02:40:34,000 --> 02:40:43,000
+But even more interestingly, if you look at the latency, it's, you know, much smaller than this one.
+
+1452
+02:40:44,000 --> 02:40:52,000
+Reason being, it didn't go through the whole process of using the actual like retrieve document and processing and all of that.
+
+1453
+02:40:52,000 --> 02:40:55,000
+It just sort of threw something out from memory, if you will.
+
+1454
+02:41:02,000 --> 02:41:05,000
+so that's also.
+
+1455
+02:41:06,000 --> 02:41:08,000
+Another thing to notice here.
+
+1456
+02:41:10,000 --> 02:41:11,500
+Okay.
+
+1457
+02:41:12,000 --> 02:41:16,000
+hld we could look at you know the metrics here.
+
+1458
+02:41:17,000 --> 02:41:20,000
+Okay, so again, if you look on this side, you will see.
+
+1459
+02:41:20,000 --> 02:41:24,000
+So we got these two posts with ask, okay?
+
+1460
+02:41:25,000 --> 02:41:30,000
+And then you have a get method that says, give me the methods, okay?
+
+1461
+02:41:31,000 --> 02:41:32,000
+Sorry, get me the metrics.
+
+1462
+02:41:34,000 --> 02:41:37,000
+And here you'll see we had two requests, right?
+
+1463
+02:41:37,000 --> 02:41:42,000
+Average latency and then the groundedness rate.
+
+1464
+02:41:43,000 --> 02:41:51,000
+Now, what's important here is that, you know, let's say.
+
+1465
+02:41:52,000 --> 02:41:55,000
+We didn't see like it wasn't as clear, right?
+
+1466
+02:41:55,000 --> 02:42:00,000
+But if you're looking at the metrics, like your groundedness is clearly low, right?
+
+1467
+02:42:01,000 --> 02:42:04,000
+Out of 2 questions, basically only one.
+
+1468
+02:42:05,000 --> 02:42:05,900
+work well.
+
+1469
+02:42:06,000 --> 02:42:14,000
+So if this was like a real production system, this would be a good time to kind of maybe uh.
+
+1470
+02:42:15,000 --> 02:42:17,000
+Have an alert go out right.
+
+1471
+02:42:17,000 --> 02:42:20,000
+Like this doesn't look right.
+
+1472
+02:42:20,000 --> 02:42:27,000
+Essentially, half of the questions are not grounded, or half of the answers to the questions are not grounded.
+
+1473
+02:42:28,000 --> 02:42:33,000
+so that's em one example of the metrics, okay.
+
+1474
+02:42:34,000 --> 02:42:45,000
+and also another thing is if you look inside the code, let's actually let me open the.
+
+1475
+02:42:50,000 --> 02:42:55,000
+Sorry, I... um, which way is easier to do this?
+
+1476
+02:42:55,000 --> 02:42:59,000
+um, I haven't opened the whole project here.
+
+1477
+02:42:59,000 --> 02:43:06,000
+I just want to show you the code for the metrics, so that.
+
+1478
+02:43:08,000 --> 02:43:11,000
+em get em at tricks.
+
+1479
+02:43:12,000 --> 02:43:13,000
+yep, there is.
+
+1480
+02:43:19,000 --> 02:43:25,000
+So how do we do this so that it's easiest to open?
+
+1481
+02:43:35,000 --> 02:43:36,000
+sorry, give me a second.
+
+1482
+02:43:36,000 --> 02:43:37,000
+actually, this is okay.
+
+1483
+02:43:38,000 --> 02:43:39,000
+it's just this.
+
+1484
+02:43:44,000 --> 02:43:50,000
+I was trying to spare you from seeing the github because that's my github.
+
+1485
+02:43:50,000 --> 02:43:55,000
+But it's easier to than me trying to open it in vs code.
+
+1486
+02:43:56,000 --> 02:43:59,000
+So this is basically the metrics, okay?
+
+1487
+02:44:00,000 --> 02:44:05,000
+And the reason i wanted to show you is that this is a defined class, okay?
+
+1488
+02:44:06,000 --> 02:44:12,000
+and as you can see, and if you go, it's under app metrics, right.
+
+1489
+02:44:13,000 --> 02:44:17,000
+You can actually define what you want in your metrics, right?
+
+1490
+02:44:17,000 --> 02:44:20,000
+Like you're not stuck with, you know, those three.
+
+1491
+02:44:21,000 --> 02:44:26,000
+Those are, you know, what this code is keeping track of.
+
+1492
+02:44:26,000 --> 02:44:35,000
+But, you know, in reality, if this was, you know, you building something, you can have as many metrics as you want here.
+
+1493
+02:44:35,000 --> 02:44:38,000
+And you basically just have to kind of.
+
+1494
+02:44:38,000 --> 02:44:43,000
+make sure you em you know keep track of them correctly.
+
+1495
+02:44:44,000 --> 02:44:47,000
+So that's kind of what they wanted to show you in the code.
+
+1496
+02:44:50,000 --> 02:44:52,000
+okay, alright now.
+
+1497
+02:44:53,000 --> 02:45:01,000
+Going back here, let's look at you know the continuous training pipeline and the gating.
+
+1498
+02:45:02,000 --> 02:45:06,000
+Okay, so actually this one I have the code open, let me show it to you.
+
+1499
+02:45:07,000 --> 02:45:16,000
+Now, one thing to note here because you know it might be that you would be wondering, well, you know, if.
+
+1500
+02:45:16,000 --> 02:45:27,000
+We already know what these thresholds are above, which we will, you know, promote a model and otherwise it wouldn't get promoted.
+
+1501
+02:45:27,000 --> 02:45:29,000
+Why do we need it in code, right?
+
+1502
+02:45:29,000 --> 02:45:32,000
+Like why would you have the city underscore gate?
+
+1503
+02:45:33,000 --> 02:45:35,000
+Because if you look at, you know, the.
+
+1504
+02:45:35,000 --> 02:45:37,000
+main part of the code, right?
+
+1505
+02:45:38,000 --> 02:45:39,000
+It's fairly straightforward.
+
+1506
+02:45:40,000 --> 02:45:43,000
+All it is, it's just calling this decision function, right?
+
+1507
+02:45:43,000 --> 02:45:49,000
+And then the decision is just putting, you know, a few checks and adding the triggers, right?
+
+1508
+02:45:50,000 --> 02:45:54,000
+So you may be like, well, if I already know, what's the big deal?
+
+1509
+02:45:54,000 --> 02:45:57,000
+Why can't I like, you know, I can just decide why do I need this?
+
+1510
+02:45:57,000 --> 02:45:58,000
+But.
+
+1511
+02:45:59,000 --> 02:46:08,429
+The reason you need a piece of code like this is that just like CI/CD that you have that automated pipeline for continuous training,
+
+1512
+02:46:08,429 --> 02:46:11,000
+you also want an automated pipeline.
+
+1513
+02:46:11,000 --> 02:46:20,000
+So this whole, you know, decision to whether to promote or not is something that you want to have in code first because it's consistent.
+
+1514
+02:46:20,000 --> 02:46:23,000
+Second, it's easier because then.
+
+1515
+02:46:23,000 --> 02:46:27,000
+You don't need a human being to come and check the numbers and so on.
+
+1516
+02:46:28,000 --> 02:46:32,000
+Okay, so that's kind of why you want this piece of code.
+
+1517
+02:46:33,000 --> 02:46:39,000
+And you can kind of also see like if the evaluation scores less than this, we do roll back.
+
+1518
+02:46:40,000 --> 02:46:52,000
+Obviously, all of these are kind of, you know, simplified and mock, but nonetheless, otherwise, you fully promote and you also add a note to it.
+
+1519
+02:46:53,000 --> 02:46:54,000
+Okay, so.
+
+1520
+02:46:55,000 --> 02:47:05,678
+with that, now if let's say you have a new model, okay, and you want to evaluate, you know, the gate,
+
+1521
+02:47:05,678 --> 02:47:19,000
+and let's say, you know, this is the drift you see, and let's say you have 1,500 new data points or samples that have come in.
+
+1522
+02:47:19,000 --> 02:47:25,000
+So that has, you know, made you want to do another, let's say, training or something.
+
+1523
+02:47:26,000 --> 02:47:28,000
+And this is your evaluation score, okay?
+
+1524
+02:47:29,000 --> 02:47:40,207
+So you pass these in and that, you know, gating essentially goes through, looks at, you know, the triggers, everything has passed,
+
+1525
+02:47:40,207 --> 02:47:44,000
+so everything is good, it decides to do the.
+
+1526
+02:47:44,000 --> 02:47:46,000
+Full promotion, okay?
+
+1527
+02:47:47,000 --> 02:47:50,000
+And then here it tells you what stages it has completed.
+
+1528
+02:47:50,000 --> 02:48:00,000
+Now, granted, if this was a real production again, like each of these would be its own piece of code, right?
+
+1529
+02:48:00,000 --> 02:48:05,737
+Like, you know, it triggers shadow dom, like when shadow dom is completed, then it triggers cani,
+
+1530
+02:48:05,737 --> 02:48:11,000
+so on and so you would have a lot more obviously traces and things that would go on here.
+
+1531
+02:48:11,000 --> 02:48:14,000
+but point being, it's kind of.
+
+1532
+02:48:15,000 --> 02:48:27,000
+giving you the high level idea that once you pass, you know, all these gates and guardrails and so on, you can, you know, promote.
+
+1533
+02:48:27,000 --> 02:48:32,795
+And then you also have like some note saying what, you know,
+
+1534
+02:48:32,795 --> 02:48:44,000
+basically cause this um retraining and there's your time stamp so that if something happens you can come back to it.
+
+1535
+02:48:44,000 --> 02:48:45,000
+Okay.
+
+1536
+02:48:46,000 --> 02:48:47,000
+No.
+
+1537
+02:48:48,000 --> 02:48:51,000
+This one, and ignore this because again, this is a mock.
+
+1538
+02:48:51,000 --> 02:48:54,000
+It's kind of printing it.
+
+1539
+02:48:56,000 --> 02:48:57,000
+It's basically this thing.
+
+1540
+02:48:58,000 --> 02:49:04,500
+So if you were to call the same exact code and this time, you know, you're passing in,
+
+1541
+02:49:04,500 --> 02:49:11,000
+you know, mttr values that you know is going to trigger basically what you have there.
+
+1542
+02:49:12,000 --> 02:49:12,800
+So.
+
+1543
+02:49:12,800 --> 02:49:17,000
+evaluation scores point four, you only have hundred data points and that's your truth.
+
+1544
+02:49:17,000 --> 02:49:18,000
+okay.
+
+1545
+02:49:18,000 --> 02:49:26,000
+so that ct gate goes through and says, oh, you know, it's basically failing the evaluation gate.
+
+1546
+02:49:26,000 --> 02:49:28,000
+i'm going to roll back.
+
+1547
+02:49:28,000 --> 02:49:29,000
+okay.
+
+1548
+02:49:30,000 --> 02:49:36,745
+and it only, you know, tries the it doesn't even really try shadow
+
+1549
+02:49:36,745 --> 02:49:44,000
+because it's failing essentially um but here's the time stamp okay and.
+
+1550
+02:49:44,000 --> 02:49:49,877
+obviously here we are not really rolling back to a whole new model,
+
+1551
+02:49:49,877 --> 02:49:59,000
+but if you were this action rollback would then trigger, you know, going back to whatever the model was.
+
+1552
+02:49:59,000 --> 02:50:00,000
+okay.
+
+1553
+02:50:01,000 --> 02:50:03,000
+alright and.
+
+1554
+02:50:03,000 --> 02:50:10,988
+The next thing we do is, if you remember, this is where, you know, we said,
+
+1555
+02:50:10,988 --> 02:50:21,000
+okay, we've gone through everything and let's now try to promote, you know, from the registry.
+
+1556
+02:50:21,000 --> 02:50:23,000
+Okay, so you see this.
+
+1557
+02:50:23,000 --> 02:50:27,000
+And if I go here, you will see, you know, the promote.
+
+1558
+02:50:28,000 --> 02:50:30,000
+hero em now.
+
+1559
+02:50:31,000 --> 02:50:39,000
+essentially this piece of code what promote does if you look is very similar to the cta.
+
+1560
+02:50:39,000 --> 02:50:47,000
+so it's essentially looking at you know these numbers and trying to decide if it should be promoted or not.
+
+1561
+02:50:48,000 --> 02:50:56,609
+okay, So here you see the status that promoted this is, you know, the production version, previous version,
+
+1562
+02:50:56,609 --> 02:51:02,000
+and they are the same clearly because, you know, we haven't really.
+
+1563
+02:51:02,000 --> 02:51:04,000
+This is the first time we're trying this, right?
+
+1564
+02:51:04,000 --> 02:51:07,000
+And then gives you the metrics and the reason.
+
+1565
+02:51:08,000 --> 02:51:14,000
+So this is more of, you know, if you were to call the endpoint for promotion.
+
+1566
+02:51:16,000 --> 02:51:17,500
+Now.
+
+1567
+02:51:18,000 --> 02:51:32,631
+to see how you kind of bake in sort of let's say if somebody just tries to promote something if the metrics don't pass the gates i kind of discuss this in the lecture
+
+1568
+02:51:32,631 --> 02:51:44,000
+but here we are calling the promote method again but this time we are going with this prompt underscore b which had you know the.
+
+1569
+02:51:44,000 --> 02:51:46,000
+The problematic one essentially.
+
+1570
+02:51:47,000 --> 02:51:50,000
+And so you can see back here, right?
+
+1571
+02:51:51,000 --> 02:51:54,000
+It says the promote 409 conflict, right?
+
+1572
+02:51:54,000 --> 02:52:00,000
+And then it comes back and says gate failed for prompt B because it didn't pass the matrix, right?
+
+1573
+02:52:01,000 --> 02:52:02,000
+The metric, right?
+
+1574
+02:52:03,000 --> 02:52:13,000
+So this is kind of baking in, you know, these metrics inside, you know, the promote code.
+
+1575
+02:52:13,000 --> 02:52:23,000
+So that if somebody tries to overwrite all the other tests and everything and somehow just pushes things, let's say the prompt through.
+
+1576
+02:52:24,000 --> 02:52:31,000
+You can kind of stop it from going into the wild, um, doing it this way.
+
+1577
+02:52:32,000 --> 02:52:41,568
+Okay, and then you can also try the rollback, which then it says, okay, I'm rolling back to prompt A,
+
+1578
+02:52:41,568 --> 02:52:50,000
+and it also shows you, you know, the metrics and also the reason it says manual rollback.
+
+1579
+02:52:50,000 --> 02:52:51,000
+So this is just.
+
+1580
+02:52:52,000 --> 02:52:57,901
+you know, again, another thing for traces and logs that you want to have so that you know
+
+1581
+02:52:57,901 --> 02:53:04,000
+if it was like automatic rollback or if somebody actually did the rollback like an engineer.
+
+1582
+02:53:08,000 --> 02:53:11,000
+and then we can um.
+
+1583
+02:53:12,000 --> 02:53:14,000
+this is a little um.
+
+1584
+02:53:15,000 --> 02:53:16,000
+out of.
+
+1585
+02:53:17,000 --> 02:53:17,900
+um.
+
+1586
+02:53:18,000 --> 02:53:19,000
+Like the format doesn't look quite right.
+
+1587
+02:53:20,000 --> 02:53:21,000
+This is basically.
+
+1588
+02:53:21,000 --> 02:53:32,000
+So if you look at the registry, okay, to see what we have in the prompt registry, okay, you see we have prompt A and then the previous version.
+
+1589
+02:53:32,000 --> 02:53:35,000
+So we didn't try multiple versions.
+
+1590
+02:53:35,000 --> 02:53:37,000
+I mean, we only have A and B, right?
+
+1591
+02:53:38,000 --> 02:53:42,000
+But here it tells you we had A and B, but clearly.
+
+1592
+02:53:42,000 --> 02:53:43,000
+We didn't make it.
+
+1593
+02:53:43,000 --> 02:53:44,000
+All those in the registry.
+
+1594
+02:53:44,000 --> 02:53:49,000
+It's not the production version or even the previous version.
+
+1595
+02:53:49,000 --> 02:53:55,000
+Okay, so that's and if you look here, you basically see the registry.
+
+1596
+02:53:57,000 --> 02:54:02,000
+I have called it twice and that's the second kind of misaligned response.
+
+1597
+02:54:02,000 --> 02:54:04,000
+It's the same exact thing.
+
+1598
+02:54:05,000 --> 02:54:06,000
+Okay.
+
+1599
+02:54:07,000 --> 02:54:15,000
+So with that, this is the end of the kind of life walkthrough.
+
+1600
+02:54:16,000 --> 02:54:29,000
+And again, if you know, if you were to actually go and kind of, if you want to try this and kind of expand it, the kind of code structure stays the same.
+
+1601
+02:54:29,000 --> 02:54:31,000
+Like everything is functional.
+
+1602
+02:54:31,000 --> 02:54:34,000
+You just basically need to, for example, if you have an.
+
+1603
+02:54:34,000 --> 02:54:46,000
+A life endpoint you want to add in the APIs, like you know, you want to add more metrics in all of those, you know, um, you have it, uh, you can kind of, um.
+
+1604
+02:54:47,000 --> 02:54:48,000
+reuse a lot of the code.
+
+1605
+02:54:51,000 --> 02:55:02,000
+okay, with that, we are at the end, and let me go to the questions.
+
+1606
+02:55:04,000 --> 02:55:05,000
+tm.
+
+1607
+02:55:09,000 --> 02:55:14,000
+unless oh the chat is uh.
+
+1608
+02:55:15,000 --> 02:55:27,000
+Ah, okay, if ah... yeah that would be bad um if anyone has any questions it doesn't look like um.
+
+1609
+02:55:28,000 --> 02:55:32,000
+Sorry, the walkthrough doesn't exist.
+
+1610
+02:55:33,000 --> 02:55:35,000
+I don't know why it keeps showing it.
+
+1611
+02:55:35,000 --> 02:55:36,000
+It's basically the run.
+
+1612
+02:55:37,000 --> 02:55:39,000
+It's the same thing as the run.
+
+1613
+02:55:39,000 --> 02:55:41,000
+I had renamed it and.
+
+1614
+02:55:42,000 --> 02:55:46,000
+ah it's it's the same thing um so.
+
+1615
+02:55:48,000 --> 02:55:50,000
+Hey, uh, any questions?
+
+1616
+02:55:50,000 --> 02:55:50,900
+Yes, go ahead.
+
+1617
+02:55:51,000 --> 02:55:52,000
+I have one.
+
+1618
+02:55:52,000 --> 02:55:54,000
+First of all, thank you for the session today.
+
+1619
+02:55:55,000 --> 02:55:55,800
+Awesome.
+
+1620
+02:55:55,800 --> 02:56:00,869
+Uh, we talked about uh drift, and we talked about various uh reasons for drift,
+
+1621
+02:56:00,869 --> 02:56:08,000
+and finally we landed that if none of these reasons are valid, It is the model that has drifted.
+
+1622
+02:56:10,000 --> 02:56:13,000
+And I was trying to think of a.
+
+1623
+02:56:13,000 --> 02:56:15,000
+Example of when that would happen.
+
+1624
+02:56:15,000 --> 02:56:17,000
+And I'm running short, so I need your help.
+
+1625
+02:56:17,000 --> 02:56:25,000
+There is it just because the data has moved ahead and the model has not been trained on these new data points.
+
+1626
+02:56:25,000 --> 02:56:27,000
+Can you give an example of?
+
+1627
+02:56:27,000 --> 02:56:28,000
+Yeah, yeah.
+
+1628
+02:56:28,000 --> 02:56:33,000
+And I think this drift is less relevant.
+
+1629
+02:56:34,000 --> 02:56:37,000
+I would relevant is not the right word, but.
+
+1630
+02:56:38,000 --> 02:56:42,757
+um less of an issue with lllm so i would say
+
+1631
+02:56:42,757 --> 02:56:54,000
+and it's more of what you probably would see with more classical um ml models so uh for example like um.
+
+1632
+02:56:54,000 --> 02:56:59,000
+you know, a very concrete example is em.
+
+1633
+02:56:59,000 --> 02:57:04,000
+you know the the credit risk modeling right um.
+
+1634
+02:57:05,000 --> 02:57:16,000
+Before the great recession, if you will, um, like the borrowing behavior and the way banks would actually give loan was very different.
+
+1635
+02:57:16,000 --> 02:57:28,000
+So when you were doing like risk modeling, those models like had the the training data they were trained on was looked very different than after.
+
+1636
+02:57:29,000 --> 02:57:39,000
+You know, the the whole banking system essentially failed and the banks became a lot more strict in terms of who they were, you know, giving loans to.
+
+1637
+02:57:39,000 --> 02:57:48,830
+And so essentially the the whole, it was more of even a structural shift and not, I wouldn't even necessarily just say it's a drift,
+
+1638
+02:57:48,830 --> 02:57:53,000
+but it it's an example of the data changing essentially.
+
+1639
+02:57:53,000 --> 02:57:57,771
+So the whole, you know, behavior, like customer behavior, bank behavior,
+
+1640
+02:57:57,771 --> 02:58:04,000
+everything that you were building your model or training your model off of really had changed.
+
+1641
+02:58:04,000 --> 02:58:07,000
+So you had to retrain the entire model.
+
+1642
+02:58:09,000 --> 02:58:15,000
+Another one like is, you know, the COVID and people's like shopping behavior, right?
+
+1643
+02:58:15,000 --> 02:58:15,900
+Like.
+
+1644
+02:58:16,000 --> 02:58:19,000
+Before COVID and after COVID, things changed a lot.
+
+1645
+02:58:19,000 --> 02:58:29,000
+I guess people maybe became even those people who kind of prefer to go, you know, to brick and mortar, you know.
+
+1646
+02:58:30,000 --> 02:58:37,000
+Places or retail shopping, maybe they kind of had to shift to online, and now they kind of are sticking to.
+
+1647
+02:58:37,000 --> 02:58:39,000
+So it's that's another example.
+
+1648
+02:58:39,000 --> 02:58:39,900
+So.
+
+1649
+02:58:40,000 --> 02:58:43,000
+So here is how I think about that problem, right?
+
+1650
+02:58:43,000 --> 02:58:49,000
+Let's take about the first one where you talked about mortgage loan applications or such.
+
+1651
+02:58:50,000 --> 02:58:54,000
+In my mind, the way it works is your score would still be the same.
+
+1652
+02:58:54,000 --> 02:58:58,000
+If I try to score a customer, I would still score it the same and maybe 500.
+
+1653
+02:58:58,000 --> 02:59:02,000
+And earlier my threshold for granting the loan was 480.
+
+1654
+02:59:02,000 --> 02:59:05,000
+And now the threshold might have moved to say 600.
+
+1655
+02:59:05,000 --> 02:59:08,000
+And this threshold is not a model property.
+
+1656
+02:59:08,000 --> 02:59:10,000
+It is usually read from a config and all right.
+
+1657
+02:59:10,000 --> 02:59:20,000
+No, because a lot of times before they would loan to somebody who had a FICO score of 500.
+
+1658
+02:59:21,000 --> 02:59:29,000
+And so when you're training the model, the model sees somebody with a fico score of 500 getting a loan.
+
+1659
+02:59:29,000 --> 02:59:34,000
+And a lot of times they wouldn't, you know, necessarily default.
+
+1660
+02:59:34,000 --> 02:59:41,000
+So the, you know, the model would work with that fico score as a risk predictor after the recession.
+
+1661
+02:59:43,000 --> 02:59:47,000
+You couldn't even, you know, walk into a bank on the say you had a 600 or 650.
+
+1662
+02:59:47,000 --> 02:59:49,000
+I don't know, I'm just making numbers up.
+
+1663
+02:59:50,000 --> 02:59:58,000
+In that case, the data set that you're building your model on is not even going to have somebody with a 500 FICO score.
+
+1664
+02:59:58,000 --> 03:00:01,000
+So it's not even a question of thresholding anymore.
+
+1665
+03:00:01,000 --> 03:00:05,000
+It's just that the distribution has completely shifted.
+
+1666
+03:00:07,000 --> 03:00:08,000
+okay, thank you.
+
+1667
+03:00:11,000 --> 03:00:12,000
+any other questions?
+
+1668
+03:00:17,000 --> 03:00:20,000
+okay, well, um, Melvin.
+
+1669
+03:00:23,000 --> 03:00:28,000
+yeah, regarding drift again, so em.
+
+1670
+03:00:28,000 --> 03:00:38,151
+so would you check the evaluation metrics like let's say generally to identify graph or like you said
+
+1671
+03:00:38,151 --> 03:00:48,000
+the base data that is changing like let's say the the fico score or some covid characteristics or.
+
+1672
+03:00:48,000 --> 03:01:01,000
+Or the fraud rate you said, but I'm I'm trying to think whether like we wouldn't want to check based on the evaluation em metrics perhaps, right?
+
+1673
+03:01:01,000 --> 03:01:04,000
+Like those should kind of trigger it.
+
+1674
+03:01:04,000 --> 03:01:10,000
+Like it it might trigger like if we check some metrics like um.
+
+1675
+03:01:10,000 --> 03:01:11,000
+um and it won't be easy to kind of like.
+
+1676
+03:01:12,000 --> 03:01:17,000
+If your if your evaluation data set is updated like to the latest, it could trigger, yeah.
+
+1677
+03:01:18,000 --> 03:01:22,000
+but a lot of times, no, sorry, go ahead.
+
+1678
+03:01:23,000 --> 03:01:27,576
+Yeah, it would be kind of hard to figure out maybe like, like if you're not like,
+
+1679
+03:01:27,576 --> 03:01:33,000
+you know, for the fraud rate and all that might be good to like, no, like would be easy to know.
+
+1680
+03:01:33,000 --> 03:01:39,000
+But maybe in other scenarios, it would be hard to identify what is the distribution that you need to check.
+
+1681
+03:01:40,000 --> 03:01:40,900
+Yeah.
+
+1682
+03:01:41,000 --> 03:01:47,402
+So that's why you have dashboards and you check different things like, you know, the forte,
+
+1683
+03:01:47,402 --> 03:01:55,000
+different kind of i put four different types of drift and each one has its own check because a lot of times.
+
+1684
+03:01:55,000 --> 03:02:00,000
+The drift, it's not something that you could foresee necessarily.
+
+1685
+03:02:00,000 --> 03:02:03,000
+It's more of, and you don't need to a lot of times.
+
+1686
+03:02:03,000 --> 03:02:07,000
+These are like part of your ML up infrastructure, right?
+
+1687
+03:02:07,000 --> 03:02:14,000
+It's doing the monitoring and all of those, but and it is monitoring for all of these shifts specifically.
+
+1688
+03:02:14,000 --> 03:02:18,000
+It's more of the threshold that you need to decide, you know.
+
+1689
+03:02:18,000 --> 03:02:22,000
+When is it that I consider things have drifted?
+
+1690
+03:02:22,000 --> 03:02:31,000
+But the point is that it's not something usually you could foresee, so that you can proactively say update your.
+
+1691
+03:02:32,000 --> 03:02:35,000
+evaluation data sets to capture it.
+
+1692
+03:02:36,000 --> 03:02:44,130
+Usually the way these drifts come about is as you know you're monitoring the metrics, you know, in production,
+
+1693
+03:02:44,130 --> 03:02:53,000
+you start seeing things change and you without being able to necessarily explain it and that's that points to the drift.
+
+1694
+03:02:55,000 --> 03:02:58,000
+So what would be some examples of these metrics?
+
+1695
+03:02:58,000 --> 03:03:03,000
+Would it be like a model related metrics or would it be business related metrics?
+
+1696
+03:03:04,000 --> 03:03:04,800
+Both.
+
+1697
+03:03:04,800 --> 03:03:07,000
+It could be like, you know, the population stability index.
+
+1698
+03:03:08,000 --> 03:03:14,000
+That that's one thing that's more of a like a concrete metric, like it's matching histograms, right?
+
+1699
+03:03:15,000 --> 03:03:17,000
+It could be the business metrics.
+
+1700
+03:03:17,000 --> 03:03:24,391
+So like, you know, if i don't know, i'm just thinking like you know,
+
+1701
+03:03:24,391 --> 03:03:37,000
+if the average thirty day, you know, income from the business has moved by this much, maybe something is off, right?
+
+1702
+03:03:37,000 --> 03:03:46,000
+like you don't expect, for example, that to change 20%, and if it changed 20%, that might trigger it.
+
+1703
+03:03:46,000 --> 03:03:47,000
+so.
+
+1704
+03:03:49,000 --> 03:03:56,000
+Okay, so once, so there's one example of like you mentioned that the calibration happens.
+
+1705
+03:03:56,000 --> 03:04:03,000
+So would that be like, and you mentioned it should be in some automated, it should be resolved in some automated manner, right?
+
+1706
+03:04:04,000 --> 03:04:06,000
+So would this be happening automatically?
+
+1707
+03:04:07,000 --> 03:04:11,000
+Like let's say if some metric changes by X percent.
+
+1708
+03:04:12,000 --> 03:04:15,000
+And that triggers this automated resolution.
+
+1709
+03:04:15,000 --> 03:04:17,000
+Is that something that is happening?
+
+1710
+03:04:17,000 --> 03:04:26,000
+Or would like there should be some, the trigger happens and this like someone needs to review what happened and manually do something about it.
+
+1711
+03:04:26,000 --> 03:04:31,000
+Like is that like which one does it defer based on?
+
+1712
+03:04:31,000 --> 03:04:37,000
+At least in my experience, when you know we would have these triggers that.
+
+1713
+03:04:37,000 --> 03:04:46,000
+you know, we would see like some something didn't look quite like what you would expect in production.
+
+1714
+03:04:46,000 --> 03:04:49,000
+Like let's say these triggers had happened.
+
+1715
+03:04:50,000 --> 03:04:56,000
+Like obviously the continuous training pipeline can kick off.
+
+1716
+03:04:57,000 --> 03:05:00,000
+and try to say retrain the model or whatever you have set it up to be.
+
+1717
+03:05:01,000 --> 03:05:06,730
+But pretty much every single time, just because the trigger would have like essentially like an alarm,
+
+1718
+03:05:06,730 --> 03:05:11,000
+if you will, like you would get a notification that something has triggered.
+
+1719
+03:05:11,000 --> 03:05:17,000
+So even right, you know, as like when you would get the notification, you would look at it.
+
+1720
+03:05:17,000 --> 03:05:21,000
+So while you know, the pipeline automatically would.
+
+1721
+03:05:22,000 --> 03:05:32,000
+kick off the retraining, you know, as the engineer, you also were able to look at it and say, you know, if you really thought it should happen or not.
+
+1722
+03:05:32,000 --> 03:05:41,000
+And if for some reason you believe that, you know, it didn't require that entire training, you could just interrupt the training in a way.
+
+1723
+03:05:41,000 --> 03:05:44,000
+So it's not like a black box per se.
+
+1724
+03:05:45,000 --> 03:05:48,000
+It was, at least in my experience, it was like.
+
+1725
+03:05:48,000 --> 03:05:58,000
+people were very closely involved with um like when these triggers or notifications would come in to see you know.
+
+1726
+03:05:59,000 --> 03:06:05,000
+if you really need a full blown retraining, or if it's just like a little adjusting tuning here and there.
+
+1727
+03:06:07,000 --> 03:06:14,000
+Okay, also like, um, um, there is the in the codeact written like a drift score, right?
+
+1728
+03:06:14,000 --> 03:06:24,000
+Um, or but would in in practice, would there be multiple like, like you said, multiple metrics can be observed and each one can fire off different triggers.
+
+1729
+03:06:25,000 --> 03:06:30,000
+Is that more what's happening or it would something combined on to give one particular death score?
+
+1730
+03:06:31,000 --> 03:06:35,000
+No, no, it's usually multiple different things.
+
+1731
+03:06:35,000 --> 03:06:39,000
+Um, like, um, even with the latency.
+
+1732
+03:06:39,000 --> 03:06:49,000
+em or like you know capacity usage, all of those things like em like a actually a very concrete example.
+
+1733
+03:06:49,000 --> 03:06:57,000
+I remember right now is you know we we always had em like a percentage.
+
+1734
+03:06:58,000 --> 03:07:06,137
+left on from the capacity, like so that, you know, it was kind of like a buffer so that you wouldn't,
+
+1735
+03:07:06,137 --> 03:07:15,000
+you know, go to the maximum capacity or like you, it would leave essentially like, you know, overflow sort of.
+
+1736
+03:07:15,000 --> 03:07:24,000
+So even if that capacity, so it didn't mean you've hit your maximum capacity, but if you were over like, let's say it was 80%.
+
+1737
+03:07:25,000 --> 03:07:33,000
+Okay, if it you went over 80%, it would trigger or it would be like P95 latency like it.
+
+1738
+03:07:34,000 --> 03:07:41,000
+So it could be that your P95 latency was fine, but you hit this other, you know, capacity trigger.
+
+1739
+03:07:41,000 --> 03:07:51,000
+So it there are many different things when you're dealing with like really complex systems because each part has its own thing that might trigger.
+
+1740
+03:07:53,000 --> 03:07:53,800
+Right.
+
+1741
+03:07:53,800 --> 03:08:01,000
+Um, and more uh specifically with like model drift, um, would we be looking at like model related?
+
+1742
+03:08:01,000 --> 03:08:04,387
+I mean, I, you mentioned the business as well,
+
+1743
+03:08:04,387 --> 03:08:13,000
+but would we also be looking at model related metrics like the AUC or the PR, you know, sorry, the PRUC or the ROCUC.
+
+1744
+03:08:13,000 --> 03:08:14,000
+other metrics?
+
+1745
+03:08:14,000 --> 03:08:23,000
+Yeah, like a lot of time, the precision, recall, accuracy, all of those you slowly see changes when it's, you know.
+
+1746
+03:08:23,000 --> 03:08:24,500
+yeah.
+
+1747
+03:08:26,000 --> 03:08:26,800
+Okay.
+
+1748
+03:08:26,800 --> 03:08:33,899
+And the last would be like one more different question is about like stale golden sets, which you kind of alluded to,
+
+1749
+03:08:33,899 --> 03:08:42,000
+but like would there, would do you have some like automated, like automated checks against such golden sets going stale?
+
+1750
+03:08:42,000 --> 03:08:48,000
+Or is it entirely like human review that you periodically have to check?
+
+1751
+03:08:49,000 --> 03:08:56,000
+Honestly, for every time I've dealt with it, it was a very kind of a live data set.
+
+1752
+03:08:57,000 --> 03:09:03,000
+So we never like, I mean, obviously you had to first build it.
+
+1753
+03:09:03,000 --> 03:09:08,000
+And that took quite a bit of time, honestly, to even agree what should be in there.
+
+1754
+03:09:09,000 --> 03:09:10,000
+But then.
+
+1755
+03:09:10,000 --> 03:09:17,000
+And then, as I said, you have the regression set, which, you know, we actually had a decent number of those.
+
+1756
+03:09:18,000 --> 03:09:22,000
+Like every time something would actually go wrong, you wanted to make sure you had it.
+
+1757
+03:09:23,000 --> 03:09:33,390
+But with the golden set, I want to say like at least every few months we would kind of look at it and see, you know, if we want to,
+
+1758
+03:09:33,390 --> 03:09:46,000
+if we had, for example, like, you know, when you put a product out and you see people interact with it, you get a better idea of what appeals to people, right?
+
+1759
+03:09:47,000 --> 03:09:56,000
+Like, um, You may, as an engineer, when you develop a feature, you may think that the appeal is X.
+
+1760
+03:09:57,000 --> 03:10:02,000
+And based on that, you create the goal lens set, because you think that's how people are going to use it.
+
+1761
+03:10:02,000 --> 03:10:07,000
+But then you put the feature out and people use it in Y ways.
+
+1762
+03:10:08,000 --> 03:10:15,000
+So then you might want to go back and say, oh, well, now that I see people are using it this way, I want to adjust my.
+
+1763
+03:10:15,000 --> 03:10:16,000
+you know golden tested.
+
+1764
+03:10:16,000 --> 03:10:23,000
+so um in my experience it has been something that you kind of want to.
+
+1765
+03:10:24,000 --> 03:10:26,000
+update every now and then.
+
+1766
+03:10:28,000 --> 03:10:30,000
+Okay，thank you。
+
+1767
+03:10:34,000 --> 03:10:41,000
+alright, well, oh, if there are no other questions, i'll see you all in a week.
+
+1768
+03:10:42,000 --> 03:10:44,000
+react take care I.
