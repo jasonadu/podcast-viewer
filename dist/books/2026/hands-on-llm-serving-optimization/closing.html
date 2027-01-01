@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Closing Notes — 双语阅读</title>
+<style>:root{
+  --accent:#2563eb; --zh-bg:#f0f6ff; --zh-border:#2563eb;
+  --code-bg:#0f172a; --code-ink:#e2e8f0; --ink:#1f2937;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#faf6f1;color:var(--ink);
+  font:18px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+
+/* ---------- 左侧固定目录 ---------- */
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:300px;overflow-y:auto;
+  background:#fff;border-right:1px solid #e5e7eb;padding:58px 0 20px;
+  transform:translateX(0);transition:transform .25s ease;z-index:20}
+nav#toc.hidden{transform:translateX(-300px)}
+nav#toc h1{font-size:15px;padding:0 20px 8px;color:var(--accent);margin:0}
+nav#toc a{display:block;padding:6px 20px;color:var(--ink);text-decoration:none;
+  font-size:14px;line-height:1.5}
+nav#toc a:hover{background:var(--zh-bg);color:var(--accent)}
+nav#toc a.l1{font-weight:700}
+nav#toc a.l2{font-weight:700}
+nav#toc a.l3{padding-left:40px}
+#tocToggle{position:fixed;top:12px;left:12px;z-index:30;width:40px;height:40px;
+  border:1px solid #e5e7eb;background:#fff;border-radius:8px;font-size:18px;
+  cursor:pointer;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#tocToggle:hover{background:var(--zh-bg)}
+
+/* ---------- 主内容 ---------- */
+main{margin-left:300px;max-width:900px;padding:24px 40px 96px}
+.chapter-head{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:28px}
+.chapter-head .chap-label{color:var(--accent);font-weight:700;font-size:15px;
+  text-transform:uppercase;letter-spacing:.08em}
+.chapter-head h1{margin:6px 0 4px;font-size:30px}
+.chapter-head .chap-sub{color:#6b7280;margin:0;font-size:18px}
+
+/* ---------- 中英对照段落 ---------- */
+p.en{margin:14px 0;transition:background .15s}
+p.en:hover{background:#eef4ff;border-radius:8px;cursor:pointer}
+p.zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}
+p.zh.show{display:block}
+/* 列表项中文与 p.zh 同规格（用户反馈后补上） */
+li .zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}
+li .zh.show{display:block}
+/* 行内标题的中文对照（紧跟英文之后，灰色小字） */
+.zh-inline{color:#6b7280;font-weight:400;margin-left:8px}
+
+/* ---------- 代码块 ---------- */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font:13.5px/1.6 "SF Mono",Menlo,Consolas,monospace}
+code{font-family:"SF Mono",Menlo,Consolas,monospace}
+p code,li code{background:#fde9f3;color:#be185d;border-radius:4px;
+  padding:1px 6px;font-size:.9em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #d1d5db;padding:8px 12px;text-align:left;font-size:16px}
+th{background:#f1f5f9}
+
+/* ---------- 图片 ---------- */
+figure{margin:20px 0}
+figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:8px}
+figcaption{color:#6b7280;font-size:15px;margin-top:8px}
+
+/* ---------- 页码标记 ---------- */
+.page-mark{margin:26px 0 6px;padding-top:8px;border-top:1px dashed #d1d5db;
+  color:#9ca3af;font-size:13px;text-align:right}
+
+/* ---------- 分页按钮 ---------- */
+nav.pager{display:flex;margin-top:44px;border-top:1px solid #e5e7eb;padding-top:18px}
+nav.pager a{flex:1;text-align:center;padding:12px 8px;text-decoration:none;
+  color:var(--ink);border-radius:8px;font-size:16px}
+nav.pager a:hover{background:var(--zh-bg);color:var(--accent)}
+nav.pager a.disabled{opacity:.4;pointer-events:none}
+nav.pager a.center{font-weight:700}
+
+/* ---------- 右下角模式切换按钮 ---------- */
+#modeBtn{position:fixed;right:20px;bottom:20px;z-index:30;width:52px;height:52px;
+  border:none;border-radius:50%;background:var(--accent);color:#fff;font-size:22px;
+  cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#modeBtn:hover{filter:brightness(1.08)}
+#modeTip{position:fixed;right:20px;bottom:80px;z-index:30;background:#111827;
+  color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;display:none}
+#modeBtn:hover + #modeTip{display:block}
+
+/* ---------- 显示模式（body[data-mode]） ---------- */
+body[data-mode="en"] .zh{display:none !important}
+body[data-mode="zh"] .en{display:none !important}
+body[data-mode="zh"] .zh{display:block !important}
+
+/* ---------- 锚点 / 窄屏 ---------- */
+h2,h3{scroll-margin-top:20px}
+@media (max-width:900px){
+  nav#toc{transform:translateX(-300px)}
+  nav#toc.show{transform:translateX(0)}
+  main{margin-left:0;padding:64px 18px 96px}
+  body.toc-open{overflow:hidden}
+}
+</style>
+</head>
+<body data-mode="both">
+<nav id="toc"><h1>目录 / Contents</h1>
+<a class="l1" href="index.html">返回总目录</a>
+<a class="l2" href="#about">About this edition<span class="zh-inline">关于本阅读版</span></a>
+<a class="l2" href="#stats">Chapter statistics<span class="zh-inline">章节统计</span></a>
+<a class="l2" href="#gaps">Known gaps in the source<span class="zh-inline">原书中的缺失与取舍</span></a>
+<a class="l2" href="#how-made">How it was produced<span class="zh-inline">制作流程</span></a>
+</nav>
+<button id="tocToggle" title="折叠 / 展开目录">☰</button>
+<main>
+<header class="chapter-head">
+<span class="chap-label">Closing</span>
+<h1>Closing Notes</h1>
+<p class="chap-sub">结语：制作说明与已知事项</p>
+</header>
+<h2 id="about">About this edition<span class="zh-inline">关于本阅读版</span></h2>
+<p class="en" title="点击显示 / 隐藏中文">This bilingual reading edition covers the whole book <i>Hands-On LLM Serving and Optimization: Hosting LLMs at Scale</i> (Chi Wang, Peiheng Hu; O’Reilly, 2026): 10 chapters plus the front matter, one self-contained HTML file per chapter, every paragraph of the English original followed by a complete Chinese translation. Nothing is summarized or merged; figures are embedded as base64 images; a page mark after every original page lets you trace any paragraph back to the source PDF.</p>
+<p class="zh">本双语阅读版覆盖《Hands-On LLM Serving and Optimization: Hosting LLMs at Scale》（Chi Wang、Peiheng Hu，O’Reilly，2026）全书：10 章加前置页，每章一个自包含 HTML 文件，英文原文每一段都附完整中文译文，不做概要或合并；插图以 base64 内嵌；每译完原书一页加一条页码标记，便于把任意段落对应回原 PDF。</p>
+<p class="en" title="点击显示 / 隐藏中文">Technical terms are kept in English on first mention with the Chinese equivalent in parentheses (for example “prefill（预填充）”), and code blocks, commands, configuration flags, and model names stay exactly as printed in the original, since they are what you type into a terminal.</p>
+<p class="zh">技术术语首次出现时保留英文并括注中文（如“prefill（预填充）”）；代码块、命令、配置参数与模型名称保持原书原样，因为它们正是你要敲进终端的内容。</p>
+<p class="en" title="点击显示 / 隐藏中文">Page numbers: the printed page number of the original book equals the PDF page number minus 20. The page marks in this edition show the PDF page number, so chapter 1 begins at “— p.21 —” and chapter 10 ends at “— p.352 —”.</p>
+<p class="zh">关于页码：原书印刷页码 = PDF 页码 − 20。本版的页码标记显示的是 PDF 页码，因此第 1 章从“— p.21 —”开始，第 10 章到“— p.352 —”结束。</p>
+<h2 id="stats">Chapter statistics<span class="zh-inline">章节统计</span></h2>
+<p class="en" title="点击显示 / 隐藏中文">The table below lists, for each chapter, the number of original pages covered (page marks), the number of embedded figures, the number of tables, and the number of table-of-contents entries.</p>
+<p class="zh">下表列出各章覆盖的原书页数（页码标记数）、内嵌插图数、表格数与目录条目数。</p>
+<table>
+<caption>Per-chapter statistics <span class="zh-inline">各章统计</span></caption>
+<tr><th>#</th><th>Chapter<span class="zh-inline">章节</span></th><th>Pages<span class="zh-inline">页数</span></th><th>Figures<span class="zh-inline">插图</span></th><th>Tables<span class="zh-inline">表格</span></th><th>TOC<span class="zh-inline">目录</span></th></tr>
+<tr><td>01</td><td><a href="chapter-01.html">Introduction to Model Serving and Optimization</a><br><span class="zh-inline" style="margin-left:0">模型服务与优化导论</span></td><td>30</td><td>10</td><td>1</td><td>16</td></tr>
+<tr><td>02</td><td><a href="chapter-02.html">Large Language Model Serving</a><br><span class="zh-inline" style="margin-left:0">大语言模型服务</span></td><td>34</td><td>16</td><td>0</td><td>21</td></tr>
+<tr><td>03</td><td><a href="chapter-03.html">Model Serving System Design: A Deep Dive</a><br><span class="zh-inline" style="margin-left:0">模型服务系统设计：深入剖析</span></td><td>42</td><td>16</td><td>1</td><td>20</td></tr>
+<tr><td>04</td><td><a href="chapter-04.html">Model Serving Best Practices</a><br><span class="zh-inline" style="margin-left:0">模型服务最佳实践</span></td><td>50</td><td>9</td><td>0</td><td>53</td></tr>
+<tr><td>05</td><td><a href="chapter-05.html">Challenges When Serving LLMs</a><br><span class="zh-inline" style="margin-left:0">LLM 服务中的挑战</span></td><td>32</td><td>17</td><td>10</td><td>23</td></tr>
+<tr><td>06</td><td><a href="chapter-06.html">Essential LLM Optimization Techniques</a><br><span class="zh-inline" style="margin-left:0">基础 LLM 优化技术</span></td><td>43</td><td>24</td><td>7</td><td>35</td></tr>
+<tr><td>07</td><td><a href="chapter-07.html">Advanced LLM Optimization Techniques</a><br><span class="zh-inline" style="margin-left:0">进阶 LLM 优化技术</span></td><td>38</td><td>28</td><td>2</td><td>32</td></tr>
+<tr><td>08</td><td><a href="chapter-08.html">LLM Serving Frameworks</a><br><span class="zh-inline" style="margin-left:0">LLM 服务框架</span></td><td>21</td><td>5</td><td>0</td><td>17</td></tr>
+<tr><td>09</td><td><a href="chapter-09.html">LLM Optimization in Practice</a><br><span class="zh-inline" style="margin-left:0">LLM 优化实战</span></td><td>21</td><td>5</td><td>1</td><td>15</td></tr>
+<tr><td>10</td><td><a href="chapter-10.html">Advancements in LLM Serving</a><br><span class="zh-inline" style="margin-left:0">LLM 服务的未来进展</span></td><td>18</td><td>11</td><td>0</td><td>16</td></tr>
+<tr><td></td><td><b>Total</b><br><span class="zh-inline" style="margin-left:0">合计</span></td><td><b>329</b></td><td><b>141</b></td><td><b>22</b></td><td><b>248</b></td></tr>
+</table>
+<h2 id="gaps">Known gaps in the source<span class="zh-inline">原书中的缺失与取舍</span></h2>
+<p class="en" title="点击显示 / 隐藏中文">Nothing had to be dropped for lack of an image: all 141 figures were extracted from the PDF intact and are embedded in full. A few editorial notes on how the source was handled:</p>
+<p class="zh">没有因为缺图而删掉任何内容：141 张插图都从 PDF 完整抽取并全量内嵌。以下是几处关于原文处理的编辑说明：</p>
+<ul>
+<li><span class="en" title="点击显示 / 隐藏中文">Some listings in the original are printed as images rather than text (for example the “Example 3-x” listings in Chapter 3). Those are reproduced as figures with their original captions, not as selectable code.</span><div class="zh">原书有些代码清单是以图片而非文本印出的（例如第 3 章的“Example 3-x”清单）。这些以插图形式连同原图注保留，而不是可复制的代码文本。</div></li>
+<li><span class="en" title="点击显示 / 隐藏中文">Footnote markers in the original are superscript digits inside the text. Where a chapter carries footnotes, they are collected at the end of that chapter under “Footnotes / 脚注”.</span><div class="zh">原书正文中的脚注标记是上标数字。凡有脚注的章，脚注集中在该章末尾的“Footnotes / 脚注”下。</div></li>
+<li><span class="en" title="点击显示 / 隐藏中文">The book’s Index (printed pages 333 onward) is not reproduced: it is a print-oriented alphabetical index whose page numbers refer to the paper edition. The per-chapter tables of contents in this edition serve the same lookup purpose.</span><div class="zh">原书索引（印刷页 333 起）未收录：它是面向纸书的字母序索引，页码指向纸质版。本版各章目录承担同样的检索功能。</div></li>
+<li><span class="en" title="点击显示 / 隐藏中文">The copyright page and the O’Reilly marketing pages are not reproduced in full; the cover block on the front-matter page keeps the bibliographic essentials (authors, publisher, edition date, ISBN). The Preface (printed pages ix–xvii) is translated in full.</span><div class="zh">版权页与 O’Reilly 的营销页面未完整复刻；前置页的封面块保留了书目要点（作者、出版社、版次时间、ISBN）。序言（印刷页 ix–xvii）为全译。</div></li>
+<li><span class="en" title="点击显示 / 隐藏中文">Chapter 9’s lab requires a recent NVIDIA GPU (an L40S or better) and, for the distributed steps, several GPUs. The text, commands, and benchmark outputs are all reproduced, so the chapter reads the same without the hardware.</span><div class="zh">第 9 章的实验需要较新的 NVIDIA GPU（L40S 或更好），分布式步骤还需要多张 GPU。正文、命令与基准输出均已完整保留，因此没有硬件也能照常阅读。</div></li>
+</ul>
+<p class="en" title="点击显示 / 隐藏中文">If you spot a translation slip or a figure that looks wrong, the page mark next to it tells you exactly which PDF page to check against the original.</p>
+<p class="zh">如果你发现译文有误，或某张图看起来不对，旁边的页码标记会告诉你该去核对原 PDF 的哪一页。</p>
+<h2 id="how-made">How it was produced<span class="zh-inline">制作流程</span></h2>
+<p class="en" title="点击显示 / 隐藏中文">The book was converted with a repeatable pipeline: extract the text page by page (keeping code blocks, lists, captions, and callout boxes apart by font and layout), extract and compress the figures into base64, translate paragraph by paragraph, then assemble one HTML per chapter with a shared theme (fixed collapsible table of contents, three-state language switch, chapter pager, page marks). The last step links the chapters, builds the entry page, and packages everything into a single zip.</p>
+<p class="zh">本书按一套可复用的流水线转换：逐页抽取原文（按字体与版式把代码块、列表、图注与提示框区分开）、抽图并压缩为 base64、逐段翻译，然后用统一主题（左侧可折叠目录、三态语言切换、章节翻页、页码标记）为每章生成一个 HTML；最后串联各章、生成总入口页，并打包为单个 zip。</p>
+<p class="en" title="点击显示 / 隐藏中文">Every chapter page was checked in a headless browser after generation: image count and integrity, broken anchors, table-of-contents entries, and console errors. All ten chapters and the front matter pass with zero broken images and zero console errors.</p>
+<p class="zh">每章页面生成后都在无头浏览器中做过校验：图片数量与完整性、锚点是否失效、目录条目与浏览器控制台报错。全部十章与前置页均通过，零损坏图片、零控制台报错。</p>
+<p class="en" title="点击显示 / 隐藏中文">Everything is plain HTML/CSS/JS with no external dependencies: open index.html in any modern browser, offline, and the whole book reads the same way.</p>
+<p class="zh">全部内容为纯 HTML/CSS/JS，无外部依赖：用任意现代浏览器离线打开 index.html，即可获得一致的阅读体验。</p>
+
+<nav class="pager"><a class="prev" href="chapter-10.html">← 上一章</a><a class="center" href="index.html">返回目录</a><a class="next disabled" aria-disabled="true">下一章</a></nav>
+</main>
+<button id="modeBtn" title="切换显示模式">🌐</button>
+<div id="modeTip">仅英文 / 仅中文 / 中英对照</div>
+<script>
+(function(){
+  var KEY='bilingual-mode';
+  var modes=['en','zh','both'];
+  var labels={'en':'仅英文','zh':'仅中文','both':'中英对照'};
+  var mode=localStorage.getItem(KEY)||'both';
+  var toc=document.getElementById('toc');
+  var modeBtn=document.getElementById('modeBtn');
+
+  function applyMode(){
+    document.body.dataset.mode=mode;
+    modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
+    modeBtn.title='当前：'+labels[mode]+'，点击切换';
+    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+  }
+  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  document.addEventListener('click',function(e){
+    var en=e.target.closest('p.en');
+    if(!en)return;
+    var zh=en.nextElementSibling;
+    if(zh&&zh.classList.contains('zh')){
+      zh.classList.toggle('show');
+    }else{
+      // li 内的情形：.zh 在 li 内部
+      var z=en.parentElement.querySelector(':scope > .zh');
+      if(z)z.classList.toggle('show');
+    }
+  });
+  // 🌐 模式循环
+  modeBtn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    localStorage.setItem(KEY,mode);
+    applyMode();
+  });
+  // 目录折叠
+  var btn=document.getElementById('tocToggle');
+  btn.addEventListener('click',function(){
+    if(window.matchMedia('(max-width:900px)').matches){
+      toc.classList.toggle('show');
+      document.body.classList.toggle('toc-open');
+    }else{
+      toc.classList.toggle('hidden');
+    }
+  });
+  // 窄屏点击目录链接后自动收起抽屉
+  toc.addEventListener('click',function(e){
+    if(e.target.tagName==='A'&&window.matchMedia('(max-width:900px)').matches){
+      toc.classList.remove('show');
+      document.body.classList.remove('toc-open');
+    }
+  });
+  applyMode();
+})();
+</script>
+</body>
+</html>
