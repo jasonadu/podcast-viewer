@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generative AI System Design Interview — 双语阅读</title>
+<style>:root{
+  --accent:#2563eb; --zh-bg:#f0f6ff; --zh-border:#2563eb;
+  --code-bg:#0f172a; --code-ink:#e2e8f0; --ink:#1f2937;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#faf6f1;color:var(--ink);
+  font:18px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+
+/* ---------- 左侧固定目录 ---------- */
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:300px;overflow-y:auto;
+  background:#fff;border-right:1px solid #e5e7eb;padding:58px 0 20px;
+  transform:translateX(0);transition:transform .25s ease;z-index:20}
+nav#toc.hidden{transform:translateX(-300px)}
+nav#toc h1{font-size:15px;padding:0 20px 8px;color:var(--accent);margin:0}
+nav#toc a{display:block;padding:6px 20px;color:var(--ink);text-decoration:none;
+  font-size:14px;line-height:1.5}
+nav#toc a:hover{background:var(--zh-bg);color:var(--accent)}
+nav#toc a.l1{font-weight:700}
+nav#toc a.l2{font-weight:700}
+nav#toc a.l3{padding-left:40px}
+#tocToggle{position:fixed;top:12px;left:12px;z-index:30;width:40px;height:40px;
+  border:1px solid #e5e7eb;background:#fff;border-radius:8px;font-size:18px;
+  cursor:pointer;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#tocToggle:hover{background:var(--zh-bg)}
+
+/* ---------- 主内容 ---------- */
+main{margin-left:300px;max-width:900px;padding:24px 40px 96px}
+.chapter-head{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:28px}
+.chapter-head .chap-label{color:var(--accent);font-weight:700;font-size:15px;
+  text-transform:uppercase;letter-spacing:.08em}
+.chapter-head h1{margin:6px 0 4px;font-size:30px}
+.chapter-head .chap-sub{color:#6b7280;margin:0;font-size:18px}
+
+/* ---------- 中英对照段落 ---------- */
+p.en{margin:14px 0;transition:background .15s}
+p.en:hover{background:#eef4ff;border-radius:8px;cursor:pointer}
+p.zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}
+p.zh.show{display:block}
+/* 列表项中文与 p.zh 同规格（用户反馈后补上） */
+li .zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}
+li .zh.show{display:block}
+/* 行内标题的中文对照（紧跟英文之后，灰色小字） */
+.zh-inline{color:#6b7280;font-weight:400;margin-left:8px}
+
+/* ---------- 代码块 ---------- */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font:13.5px/1.6 "SF Mono",Menlo,Consolas,monospace}
+code{font-family:"SF Mono",Menlo,Consolas,monospace}
+p code,li code{background:#fde9f3;color:#be185d;border-radius:4px;
+  padding:1px 6px;font-size:.9em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #d1d5db;padding:8px 12px;text-align:left;font-size:16px}
+th{background:#f1f5f9}
+
+/* ---------- 图片 ---------- */
+figure{margin:20px 0}
+figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:8px}
+figcaption{color:#6b7280;font-size:15px;margin-top:8px}
+
+/* ---------- 页码标记 ---------- */
+.page-mark{margin:26px 0 6px;padding-top:8px;border-top:1px dashed #d1d5db;
+  color:#9ca3af;font-size:13px;text-align:right}
+
+/* ---------- 分页按钮 ---------- */
+nav.pager{display:flex;margin-top:44px;border-top:1px solid #e5e7eb;padding-top:18px}
+nav.pager a{flex:1;text-align:center;padding:12px 8px;text-decoration:none;
+  color:var(--ink);border-radius:8px;font-size:16px}
+nav.pager a:hover{background:var(--zh-bg);color:var(--accent)}
+nav.pager a.disabled{opacity:.4;pointer-events:none}
+nav.pager a.center{font-weight:700}
+
+/* ---------- 右下角模式切换按钮 ---------- */
+#modeBtn{position:fixed;right:20px;bottom:20px;z-index:30;width:52px;height:52px;
+  border:none;border-radius:50%;background:var(--accent);color:#fff;font-size:22px;
+  cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#modeBtn:hover{filter:brightness(1.08)}
+#modeTip{position:fixed;right:20px;bottom:80px;z-index:30;background:#111827;
+  color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;display:none}
+#modeBtn:hover + #modeTip{display:block}
+
+/* ---------- 显示模式（body[data-mode]） ---------- */
+body[data-mode="en"] .zh{display:none !important}
+body[data-mode="zh"] .en{display:none !important}
+body[data-mode="zh"] .zh{display:block !important}
+
+/* ---------- 锚点 / 窄屏 ---------- */
+h2,h3{scroll-margin-top:20px}
+@media (max-width:900px){
+  nav#toc{transform:translateX(-300px)}
+  nav#toc.show{transform:translateX(0)}
+  main{margin-left:0;padding:64px 18px 96px}
+  body.toc-open{overflow:hidden}
+}
+</style>
+</head>
+<body data-mode="both">
+<nav id="toc"><h1>目录 / Contents</h1>
+<a class="l1" href="index.html">返回总目录</a>
+<a class="l2" href="#cover">Cover<span class="zh-inline">封面</span></a>
+<a class="l2" href="#contents">Contents<span class="zh-inline">原书目录</span></a>
+<a class="l2" href="#how-to-read">How to read<span class="zh-inline">阅读说明</span></a>
+</nav>
+<button id="tocToggle" title="折叠 / 展开目录">☰</button>
+<main>
+<header class="chapter-head">
+<span class="chap-label">Front Matter</span>
+<h1>Generative AI System Design Interview</h1>
+<p class="chap-sub">前置页：封面、目录与阅读说明</p>
+</header>
+<div id="cover" style="margin:36px 0 30px;padding:34px 30px;border-radius:14px;background:linear-gradient(135deg,#eef4ff 0%,#faf6f1 100%);border:1px solid #dbeafe;"><div style="font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:#2563eb;font-weight:700;">Generative AI System Design Interview</div><h1 style="margin:10px 0 6px;font-size:34px;line-height:1.25;">Generative AI System Design Interview</h1><p style="margin:0 0 18px;font-size:20px;color:#4b5563;">生成式 AI 系统设计面试 · 双语阅读版</p><p style="margin:0 0 6px;font-size:16px;color:#374151;">作者：Ali Aminian · Hao Sheng</p><p style="margin:0;font-size:15px;color:#6b7280;">全 11 章 · 逐段中英对照 · 插图内嵌 · 离线可读</p></div>
+<h2 id="contents">Contents<span class="zh-inline">原书目录</span></h2>
+<p class="en" title="点击显示 / 隐藏中文">The original table of contents. Each entry links to the corresponding bilingual chapter file. Page numbers refer to the printed page numbers of the original book.</p>
+<p class="zh">原书目录。每条条目链接到对应的双语章节文件；页码为原书印刷页码。</p>
+<table>
+<caption>Contents<br><span class="zh-inline">目录</span></caption>
+<tr><th>#</th><th>Chapter<br><span class="zh-inline">章节</span></th><th>Page<br><span class="zh-inline">页码</span></th></tr>
+<tr><td>01</td><td><a href="chapter-01.html">Introduction and Overview</a><br><span class="zh-inline" style="margin-left:0">引言与概览</span></td><td>1</td></tr>
+<tr><td>02</td><td><a href="chapter-02.html">Gmail Smart Compose</a><br><span class="zh-inline" style="margin-left:0">Gmail 智能撰写</span></td><td>35</td></tr>
+<tr><td>03</td><td><a href="chapter-03.html">Google Translate</a><br><span class="zh-inline" style="margin-left:0">Google 翻译</span></td><td>73</td></tr>
+<tr><td>04</td><td><a href="chapter-04.html">ChatGPT: Personal Assistant Chatbot</a><br><span class="zh-inline" style="margin-left:0">ChatGPT——个人助理聊天机器人</span></td><td>99</td></tr>
+<tr><td>05</td><td><a href="chapter-05.html">Image Captioning</a><br><span class="zh-inline" style="margin-left:0">图像描述</span></td><td>139</td></tr>
+<tr><td>06</td><td><a href="chapter-06.html">Retrieval-Augmented Generation</a><br><span class="zh-inline" style="margin-left:0">检索增强生成</span></td><td>159</td></tr>
+<tr><td>07</td><td><a href="chapter-07.html">Realistic Face Generation</a><br><span class="zh-inline" style="margin-left:0">逼真人脸生成</span></td><td>189</td></tr>
+<tr><td>08</td><td><a href="chapter-08.html">High-Resolution Image Synthesis</a><br><span class="zh-inline" style="margin-left:0">高分辨率图像合成</span></td><td>217</td></tr>
+<tr><td>09</td><td><a href="chapter-09.html">Text-to-Image Generation</a><br><span class="zh-inline" style="margin-left:0">文生图</span></td><td>235</td></tr>
+<tr><td>10</td><td><a href="chapter-10.html">Personalized Headshot Generation</a><br><span class="zh-inline" style="margin-left:0">个性化头像照生成</span></td><td>259</td></tr>
+<tr><td>11</td><td><a href="chapter-11.html">Text-to-Video Generation</a><br><span class="zh-inline" style="margin-left:0">文生视频</span></td><td>281</td></tr>
+</table>
+<h2 id="how-to-read">How to read<span class="zh-inline">阅读说明</span></h2>
+<p class="en" title="点击显示 / 隐藏中文">This is a bilingual reading edition: every paragraph of the original text is kept in English and followed by a full Chinese translation. Use the 🌐 button at the bottom-right corner to switch between English only, Chinese only, and bilingual mode; the choice is remembered across pages.</p>
+<p class="zh">本文件为双语阅读版：原文每一段都保留英文，并附完整中文译文。右下角 🌐 按钮可在「仅英文 / 仅中文 / 中英对照」三种模式间切换，切换结果在翻页后保持。</p>
+<ul>
+<li><span class="en" title="点击显示 / 隐藏中文"><b>Show / hide Chinese:</b> click any English paragraph (or list item) to expand or collapse the Chinese block right below it.</span><div class="zh"><b>展开 / 收起中文：</b>点击任意英文段落（或列表项），即可展开或收起紧随其后的中文块。</div></li>
+<li><span class="en" title="点击显示 / 隐藏中文"><b>Navigation:</b> the left sidebar is the chapter table of contents and can be collapsed with the ☰ button; every chapter ends with previous / next chapter links.</span><div class="zh"><b>导航：</b>左侧边栏为本章目录，可用 ☰ 按钮折叠；每章末尾都有上一章 / 下一章链接。</div></li>
+<li><span class="en" title="点击显示 / 隐藏中文"><b>Page marks:</b> a dashed line such as "— p.263 —" marks the end of a page of the original PDF, so you can always trace a paragraph back to the source page.</span><div class="zh"><b>页码标记：</b>形如「— p.263 —」的虚线标记表示原 PDF 一页的结束，便于把段落对应回原书页面。</div></li>
+<li><span class="en" title="点击显示 / 隐藏中文"><b>Figures:</b> all figures are embedded as base64 images, so the files open offline. Where the source PDF was missing or damaged an illustration, a caption-only placeholder is shown and marked accordingly.</span><div class="zh"><b>插图：</b>所有插图以 base64 内嵌，可离线打开。原 PDF 中插图缺失或残缺之处，以仅含图注的占位块呈现并加注说明。</div></li>
+</ul>
+<p class="en" title="点击显示 / 隐藏中文"><b>Files:</b> index.html (entry), front-matter.html (this page), chapter-01.html … chapter-11.html, closing.html (production notes).</p>
+<p class="zh"><b>文件构成：</b>index.html（总入口）、front-matter.html（本页）、chapter-01.html … chapter-11.html、closing.html（制作说明）。</p>
+
+<nav class="pager"><a class="prev disabled" aria-disabled="true">上一章</a><a class="center" href="index.html">返回目录</a><a class="next" href="chapter-01.html">下一章 →</a></nav>
+</main>
+<button id="modeBtn" title="切换显示模式">🌐</button>
+<div id="modeTip">仅英文 / 仅中文 / 中英对照</div>
+<script>
+(function(){
+  var KEY='bilingual-mode';
+  var modes=['en','zh','both'];
+  var labels={'en':'仅英文','zh':'仅中文','both':'中英对照'};
+  var mode=localStorage.getItem(KEY)||'both';
+  var toc=document.getElementById('toc');
+  var modeBtn=document.getElementById('modeBtn');
+
+  function applyMode(){
+    document.body.dataset.mode=mode;
+    modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
+    modeBtn.title='当前：'+labels[mode]+'，点击切换';
+    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+  }
+  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  document.addEventListener('click',function(e){
+    var en=e.target.closest('p.en');
+    if(!en)return;
+    var zh=en.nextElementSibling;
+    if(zh&&zh.classList.contains('zh')){
+      zh.classList.toggle('show');
+    }else{
+      // li 内的情形：.zh 在 li 内部
+      var z=en.parentElement.querySelector(':scope > .zh');
+      if(z)z.classList.toggle('show');
+    }
+  });
+  // 🌐 模式循环
+  modeBtn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    localStorage.setItem(KEY,mode);
+    applyMode();
+  });
+  // 目录折叠
+  var btn=document.getElementById('tocToggle');
+  btn.addEventListener('click',function(){
+    if(window.matchMedia('(max-width:900px)').matches){
+      toc.classList.toggle('show');
+      document.body.classList.toggle('toc-open');
+    }else{
+      toc.classList.toggle('hidden');
+    }
+  });
+  // 窄屏点击目录链接后自动收起抽屉
+  toc.addEventListener('click',function(e){
+    if(e.target.tagName==='A'&&window.matchMedia('(max-width:900px)').matches){
+      toc.classList.remove('show');
+      document.body.classList.remove('toc-open');
+    }
+  });
+  applyMode();
+})();
+</script>
+</body>
+</html>

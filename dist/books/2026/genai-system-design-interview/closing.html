@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Closing Notes — 双语阅读</title>
+<style>:root{
+  --accent:#2563eb; --zh-bg:#f0f6ff; --zh-border:#2563eb;
+  --code-bg:#0f172a; --code-ink:#e2e8f0; --ink:#1f2937;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#faf6f1;color:var(--ink);
+  font:18px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}
+
+/* ---------- 左侧固定目录 ---------- */
+nav#toc{position:fixed;top:0;left:0;bottom:0;width:300px;overflow-y:auto;
+  background:#fff;border-right:1px solid #e5e7eb;padding:58px 0 20px;
+  transform:translateX(0);transition:transform .25s ease;z-index:20}
+nav#toc.hidden{transform:translateX(-300px)}
+nav#toc h1{font-size:15px;padding:0 20px 8px;color:var(--accent);margin:0}
+nav#toc a{display:block;padding:6px 20px;color:var(--ink);text-decoration:none;
+  font-size:14px;line-height:1.5}
+nav#toc a:hover{background:var(--zh-bg);color:var(--accent)}
+nav#toc a.l1{font-weight:700}
+nav#toc a.l2{font-weight:700}
+nav#toc a.l3{padding-left:40px}
+#tocToggle{position:fixed;top:12px;left:12px;z-index:30;width:40px;height:40px;
+  border:1px solid #e5e7eb;background:#fff;border-radius:8px;font-size:18px;
+  cursor:pointer;color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+#tocToggle:hover{background:var(--zh-bg)}
+
+/* ---------- 主内容 ---------- */
+main{margin-left:300px;max-width:900px;padding:24px 40px 96px}
+.chapter-head{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:28px}
+.chapter-head .chap-label{color:var(--accent);font-weight:700;font-size:15px;
+  text-transform:uppercase;letter-spacing:.08em}
+.chapter-head h1{margin:6px 0 4px;font-size:30px}
+.chapter-head .chap-sub{color:#6b7280;margin:0;font-size:18px}
+
+/* ---------- 中英对照段落 ---------- */
+p.en{margin:14px 0;transition:background .15s}
+p.en:hover{background:#eef4ff;border-radius:8px;cursor:pointer}
+p.zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 14px}
+p.zh.show{display:block}
+/* 列表项中文与 p.zh 同规格（用户反馈后补上） */
+li .zh{display:none;background:var(--zh-bg);border-left:4px solid var(--zh-border);
+  border-radius:0 8px 8px 0;padding:10px 16px;margin:6px 0 12px}
+li .zh.show{display:block}
+/* 行内标题的中文对照（紧跟英文之后，灰色小字） */
+.zh-inline{color:#6b7280;font-weight:400;margin-left:8px}
+
+/* ---------- 代码块 ---------- */
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:8px;
+  padding:14px 16px;overflow-x:auto;font:13.5px/1.6 "SF Mono",Menlo,Consolas,monospace}
+code{font-family:"SF Mono",Menlo,Consolas,monospace}
+p code,li code{background:#fde9f3;color:#be185d;border-radius:4px;
+  padding:1px 6px;font-size:.9em}
+
+/* ---------- 表格 ---------- */
+table{border-collapse:collapse;width:100%;margin:14px 0}
+th,td{border:1px solid #d1d5db;padding:8px 12px;text-align:left;font-size:16px}
+th{background:#f1f5f9}
+
+/* ---------- 图片 ---------- */
+figure{margin:20px 0}
+figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;border-radius:8px}
+figcaption{color:#6b7280;font-size:15px;margin-top:8px}
+
+/* ---------- 页码标记 ---------- */
+.page-mark{margin:26px 0 6px;padding-top:8px;border-top:1px dashed #d1d5db;
+  color:#9ca3af;font-size:13px;text-align:right}
+
+/* ---------- 分页按钮 ---------- */
+nav.pager{display:flex;margin-top:44px;border-top:1px solid #e5e7eb;padding-top:18px}
+nav.pager a{flex:1;text-align:center;padding:12px 8px;text-decoration:none;
+  color:var(--ink);border-radius:8px;font-size:16px}
+nav.pager a:hover{background:var(--zh-bg);color:var(--accent)}
+nav.pager a.disabled{opacity:.4;pointer-events:none}
+nav.pager a.center{font-weight:700}
+
+/* ---------- 右下角模式切换按钮 ---------- */
+#modeBtn{position:fixed;right:20px;bottom:20px;z-index:30;width:52px;height:52px;
+  border:none;border-radius:50%;background:var(--accent);color:#fff;font-size:22px;
+  cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.35)}
+#modeBtn:hover{filter:brightness(1.08)}
+#modeTip{position:fixed;right:20px;bottom:80px;z-index:30;background:#111827;
+  color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;display:none}
+#modeBtn:hover + #modeTip{display:block}
+
+/* ---------- 显示模式（body[data-mode]） ---------- */
+body[data-mode="en"] .zh{display:none !important}
+body[data-mode="zh"] .en{display:none !important}
+body[data-mode="zh"] .zh{display:block !important}
+
+/* ---------- 锚点 / 窄屏 ---------- */
+h2,h3{scroll-margin-top:20px}
+@media (max-width:900px){
+  nav#toc{transform:translateX(-300px)}
+  nav#toc.show{transform:translateX(0)}
+  main{margin-left:0;padding:64px 18px 96px}
+  body.toc-open{overflow:hidden}
+}
+</style>
+</head>
+<body data-mode="both">
+<nav id="toc"><h1>目录 / Contents</h1>
+<a class="l1" href="index.html">返回总目录</a>
+<a class="l2" href="#about">About this edition<span class="zh-inline">关于本阅读版</span></a>
+<a class="l2" href="#stats">Chapter statistics<span class="zh-inline">章节统计</span></a>
+<a class="l2" href="#gaps">Known gaps in the source<span class="zh-inline">原书中的缺失与残缺</span></a>
+<a class="l2" href="#how-made">How it was produced<span class="zh-inline">制作流程</span></a>
+</nav>
+<button id="tocToggle" title="折叠 / 展开目录">☰</button>
+<main>
+<header class="chapter-head">
+<span class="chap-label">Closing</span>
+<h1>Closing Notes</h1>
+<p class="chap-sub">结语：制作说明与已知事项</p>
+</header>
+<h2 id="about">About this edition<span class="zh-inline">关于本阅读版</span></h2>
+<p class="en" title="点击显示 / 隐藏中文">This bilingual reading edition covers the whole book <i>Generative AI System Design Interview</i> (Ali Aminian, Hao Sheng): 11 chapters, one self-contained HTML file per chapter, every paragraph of the English original followed by a complete Chinese translation. Nothing is summarized or merged; figures are embedded as base64 images; a page mark after every original page lets you trace any paragraph back to the source PDF.</p>
+<p class="zh">本双语阅读版覆盖《Generative AI System Design Interview》（Ali Aminian、Hao Sheng）全书：11 章、每章一个自包含 HTML 文件，英文原文每一段都附完整中文译文，不做概要或合并；插图以 base64 内嵌；每译完原书一页加一条页码标记，便于把任意段落对应回原 PDF。</p>
+<p class="en" title="点击显示 / 隐藏中文">Technical terms are kept in English on first mention with the Chinese equivalent in parentheses (for example "latent diffusion model（潜在扩散模型）"), so the text stays usable for interview preparation in English while reading comfortably in Chinese.</p>
+<p class="zh">技术术语首次出现时保留英文并括注中文（如"latent diffusion model（潜在扩散模型）"），既方便用中文舒适阅读，也保留英文表述以便面试准备。</p>
+<h2 id="stats">Chapter statistics<span class="zh-inline">章节统计</span></h2>
+<p class="en" title="点击显示 / 隐藏中文">The table below lists, for each chapter, the number of original pages covered (page marks), the number of embedded figures, and the number of tables.</p>
+<p class="zh">下表列出各章覆盖的原书页数（页码标记数）、内嵌插图数与表格数。</p>
+<table>
+<caption>Per-chapter statistics<br><span class="zh-inline">各章统计</span></caption>
+<tr><th>#</th><th>Chapter<br><span class="zh-inline">章节</span></th><th>Pages<br><span class="zh-inline">页数</span></th><th>Figures<br><span class="zh-inline">插图</span></th><th>Tables<br><span class="zh-inline">表格</span></th></tr>
+<tr><td>01</td><td><a href="chapter-01.html">Introduction and Overview</a><br><span class="zh-inline" style="margin-left:0">引言与概览</span></td><td>33</td><td>24</td><td>4</td></tr>
+<tr><td>02</td><td><a href="chapter-02.html">Gmail Smart Compose</a><br><span class="zh-inline" style="margin-left:0">Gmail 智能撰写</span></td><td>37</td><td>43</td><td>3</td></tr>
+<tr><td>03</td><td><a href="chapter-03.html">Google Translate</a><br><span class="zh-inline" style="margin-left:0">Google 翻译</span></td><td>25</td><td>27</td><td>1</td></tr>
+<tr><td>04</td><td><a href="chapter-04.html">ChatGPT: Personal Assistant Chatbot</a><br><span class="zh-inline" style="margin-left:0">ChatGPT——个人助理聊天机器人</span></td><td>39</td><td>43</td><td>5</td></tr>
+<tr><td>05</td><td><a href="chapter-05.html">Image Captioning</a><br><span class="zh-inline" style="margin-left:0">图像描述</span></td><td>20</td><td>17</td><td>0</td></tr>
+<tr><td>06</td><td><a href="chapter-06.html">Retrieval-Augmented Generation</a><br><span class="zh-inline" style="margin-left:0">检索增强生成</span></td><td>29</td><td>24</td><td>0</td></tr>
+<tr><td>07</td><td><a href="chapter-07.html">Realistic Face Generation</a><br><span class="zh-inline" style="margin-left:0">逼真人脸生成</span></td><td>27</td><td>20</td><td>1</td></tr>
+<tr><td>08</td><td><a href="chapter-08.html">High-Resolution Image Synthesis</a><br><span class="zh-inline" style="margin-left:0">高分辨率图像合成</span></td><td>17</td><td>16</td><td>0</td></tr>
+<tr><td>09</td><td><a href="chapter-09.html">Text-to-Image Generation</a><br><span class="zh-inline" style="margin-left:0">文生图</span></td><td>23</td><td>22</td><td>0</td></tr>
+<tr><td>10</td><td><a href="chapter-10.html">Personalized Headshot Generation</a><br><span class="zh-inline" style="margin-left:0">个性化头像照生成</span></td><td>21</td><td>17</td><td>1</td></tr>
+<tr><td>11</td><td><a href="chapter-11.html">Text-to-Video Generation</a><br><span class="zh-inline" style="margin-left:0">文生视频</span></td><td>22</td><td>24</td><td>0</td></tr>
+<tr><td></td><td><b>Total</b><br><span class="zh-inline" style="margin-left:0">合计</span></td><td><b>293</b></td><td><b>277</b></td><td><b>15</b></td></tr>
+</table>
+<h2 id="gaps">Known gaps in the source<span class="zh-inline">原书中的缺失与残缺</span></h2>
+<p class="en" title="点击显示 / 隐藏中文">A few illustrations were missing or damaged in the source PDF. Rather than inventing content, those places are shown as caption-only placeholders, with a note in the Chinese caption:</p>
+<p class="zh">原 PDF 中有少数插图缺失或残缺。为避免臆造内容，这些位置以仅含图注的占位块呈现，并在中文图注中注明：</p>
+<ul>
+<li><span class="en" title="点击显示 / 隐藏中文">Chapter 6 — Figure 11 (p.176) and Figure 21 (p.183): no image region in the PDF, caption only.</span><div class="zh">第 6 章 — 图 11（p.176）与图 21（p.183）：PDF 中无图像区域，仅有图注。</div></li>
+<li><span class="en" title="点击显示 / 隐藏中文">Chapter 6 — Figure 20 (p.183): the "figure" is in fact a block of prompt text; it is reproduced as a code block instead of an image.</span><div class="zh">第 6 章 — 图 20（p.183）：该"插图"实际是一段提示词文本，故以代码块形式呈现而非图片。</div></li>
+<li><span class="en" title="点击显示 / 隐藏中文">Chapter 9 — Figure 23 (p.259): only a small fragment of the illustration survives in the PDF.</span><div class="zh">第 9 章 — 图 23（p.259）：PDF 中该插图仅剩一小块残片。</div></li>
+<li><span class="en" title="点击显示 / 隐藏中文">Chapter 10 — Figure 13 (p.276): the PDF has the caption but no image.</span><div class="zh">第 10 章 — 图 13（p.276）：PDF 中有图注但无图像。</div></li>
+</ul>
+<p class="en" title="点击显示 / 隐藏中文">In addition, the "Summary" section of every chapter contains only a heading in the original book; the bilingual edition keeps the heading and notes that no body text was provided.</p>
+<p class="zh">此外，原书每章的"Summary"一节只有标题、没有正文；双语版保留标题并注明原书未提供正文。</p>
+<h2 id="how-made">How it was produced<span class="zh-inline">制作流程</span></h2>
+<p class="en" title="点击显示 / 隐藏中文">The book was converted with a repeatable pipeline: extract the text page by page, extract and compress the figures into base64, translate paragraph by paragraph, then assemble one HTML per chapter with a shared theme (fixed collapsible table of contents, three-state language switch, chapter pager, page marks). The last step links the chapters, builds the entry page, and packages everything into a single zip.</p>
+<p class="zh">本书按一套可复用的流水线转换：逐页抽取原文、抽图并压缩为 base64、逐段翻译，然后用统一主题（左侧可折叠目录、三态语言切换、章节翻页、页码标记）为每章生成一个 HTML；最后串联各章、生成总入口页，并打包为单个 zip。</p>
+<p class="en" title="点击显示 / 隐藏中文">Everything is plain HTML/CSS/JS with no external dependencies: open index.html in any modern browser, offline, and the whole book reads the same way.</p>
+<p class="zh">全部内容为纯 HTML/CSS/JS，无外部依赖：用任意现代浏览器离线打开 index.html，即可获得一致的阅读体验。</p>
+
+<nav class="pager"><a class="prev" href="chapter-11.html">← 上一章</a><a class="center" href="index.html">返回目录</a><a class="next disabled" aria-disabled="true">下一章</a></nav>
+</main>
+<button id="modeBtn" title="切换显示模式">🌐</button>
+<div id="modeTip">仅英文 / 仅中文 / 中英对照</div>
+<script>
+(function(){
+  var KEY='bilingual-mode';
+  var modes=['en','zh','both'];
+  var labels={'en':'仅英文','zh':'仅中文','both':'中英对照'};
+  var mode=localStorage.getItem(KEY)||'both';
+  var toc=document.getElementById('toc');
+  var modeBtn=document.getElementById('modeBtn');
+
+  function applyMode(){
+    document.body.dataset.mode=mode;
+    modeBtn.textContent=mode==='en'?'🌐':(mode==='zh'?'🌐':'🌐');
+    modeBtn.title='当前：'+labels[mode]+'，点击切换';
+    // 点击展开的中文块在切走再切回时保留展开态（不强制清 .show）
+  }
+  // 点击英文段落：展开/收起其后紧跟的中文块（仅 both 模式下有意义）
+  document.addEventListener('click',function(e){
+    var en=e.target.closest('p.en');
+    if(!en)return;
+    var zh=en.nextElementSibling;
+    if(zh&&zh.classList.contains('zh')){
+      zh.classList.toggle('show');
+    }else{
+      // li 内的情形：.zh 在 li 内部
+      var z=en.parentElement.querySelector(':scope > .zh');
+      if(z)z.classList.toggle('show');
+    }
+  });
+  // 🌐 模式循环
+  modeBtn.addEventListener('click',function(){
+    mode=modes[(modes.indexOf(mode)+1)%modes.length];
+    localStorage.setItem(KEY,mode);
+    applyMode();
+  });
+  // 目录折叠
+  var btn=document.getElementById('tocToggle');
+  btn.addEventListener('click',function(){
+    if(window.matchMedia('(max-width:900px)').matches){
+      toc.classList.toggle('show');
+      document.body.classList.toggle('toc-open');
+    }else{
+      toc.classList.toggle('hidden');
+    }
+  });
+  // 窄屏点击目录链接后自动收起抽屉
+  toc.addEventListener('click',function(e){
+    if(e.target.tagName==='A'&&window.matchMedia('(max-width:900px)').matches){
+      toc.classList.remove('show');
+      document.body.classList.remove('toc-open');
+    }
+  });
+  applyMode();
+})();
+</script>
+</body>
+</html>
